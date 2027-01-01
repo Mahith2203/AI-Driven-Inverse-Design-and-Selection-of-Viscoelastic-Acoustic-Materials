@@ -1,0 +1,9 @@
+material_id,name,reason
+TTS-PC,Polycarbonate (PC),Only E' at 147–153 °C; no loss modulus.
+ACR-Wang22,"Water-based acrylic damping film (lab formulation, two base fluids)",Only tan δ peak values; full curves are figures (digitise Fig. 6/8 to include).
+FOAM-PE,PE foam (PE),No Prony/GMM parameters in the library (tabulated points only).
+FOAM-PEEVA,PE-co-EVA foam (PE-co-EVA),No Prony/GMM parameters in the library (tabulated points only).
+FOAM-PUR1,Polyurethane foam (PUR 1),No Prony/GMM parameters in the library (tabulated points only).
+FOAM-PUR2,Polyurethane foam (PUR 2),No Prony/GMM parameters in the library (tabulated points only).
+FOAM-NBRPVC,NBR/PVC rubber foam (NBR/PVC),No Prony/GMM parameters in the library (tabulated points only).
+TEX-COTTON,Recycled cotton textile panel,Miki porous model does not describe this panel (R² = -0.41); likely resonant/non-rigid-frame behaviour.
