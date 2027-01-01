@@ -1,0 +1,112 @@
+\chapter{Synthetic Dataset}
+\label{ch:dataset}
+
+\Cref{fig:flow_dataset} shows the flowchart of this chapter.
+
+\chapterflow{\begin{tikzpicture}[flow]
+\node[fin=2.3cm] (a) {Define design\\space $\thetav\in\R^{15}$,\\$T$ range};
+\node[fstep=2.3cm, right=of a] (b) {Latin hypercube\\($12N$ candidates)};
+\node[fstep=2.3cm, right=of b] (c) {Exact physics\\$\alpha=\mathcal F(\thetav,T)$};
+\node[fdec=1.9cm, right=of c] (d) {balanced by\\peak $\alpha$?};
+\node[fstep=2.3cm, right=of d] (e) {Split: train /\\val / test\\(separate seeds)};
+\node[fout=2.3cm, right=of e] (f) {Dataset\\40k / 5k / 5k};
+\node[fbad=2.3cm, below=0.9cm of d] (x) {Importance\\resampling\\($N/4$ per bin)};
+\draw[farr] (a)--(b); \draw[farr] (b)--(c); \draw[farr] (c)--(d); \draw[farr] (d)--node[flab,above]{yes}(e); \draw[farr] (e)--(f);
+\draw[farr] (d)--node[flab,right]{no}(x); \draw[farr] (x) -| (e);
+\end{tikzpicture}}{Flowchart of \cref{ch:dataset}: generating the balanced synthetic dataset.}{fig:flow_dataset}
+
+\section{Design space}
+The learning models are trained on synthetic materials whose absorption is computed with the exact physics of
+\cref{ch:physics}. The design space (\cref{tab:space}) extends the ranges of the preceding work~\cite{sriraj2026} in
+three ways: it adds temperature and the WLF constants, extends thickness down to 5\,mm, and widens the relaxation
+times to 10\,s, because the real materials in \cref{ch:data} needed $\tau$ up to 2--60\,s at 25\,\si{\celsius}.
+
+\begin{table}[ht]
+\centering
+\caption{Design space $\thetav$ (sampled uniformly in the listed variable).}
+\label{tab:space}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Parameter & Range & Preceding work~\cite{sriraj2026}\\
+\midrule
+$\log_{10}E_\infty$ [Pa] & 2.5 -- 8.5 & fraction of total modulus\\
+$\log_{10}E_i$ [Pa], $i=1..5$ & 3 -- 9 & 3 -- 9\\
+$\log_{10}\tau_i$ [s], $i=1..5$ & $-6$ -- 1 (sorted) & $-5.5$ -- $-1.5$\\
+$\rho$ [kg/m$^3$] & 900 -- 2200 & 900 -- 2200\\
+WLF $C_1$ & 5 -- 25 & --\\
+WLF $C_2$ [K] & 50 -- 200 & --\\
+$d$ [mm] & 5 -- 80 & 30 -- 80\\
+$T$ [\si{\celsius}] & 15 -- 50 & --\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\begin{adjustbox}{max width=\linewidth}
+\begin{tikzpicture}[font=\small,
+  st/.style={draw, rounded corners, align=center, fill=#1!12, minimum height=1.35cm, text width=3.1cm},
+  arr/.style={-{Stealth[length=2mm]}, thick}]
+\node[st=gray] (a) at (0,0) {Latin hypercube in $[0,1]^{15}$\\($12N$ points)};
+\node[st=blue] (b) at (4.4,0) {denormalise to $\thetav$;\\sort branches by $\tau$};
+\node[st=gray] (c) at (8.8,0) {sample temperature\\$T\sim U(15, 50)$\,\si{\celsius}};
+\node[st=blue] (d) at (8.8,-2.3) {exact physics\\$\alpha=\mathcal{F}(\thetav,T)$\\600\,000 evaluations, $\approx$40\,s};
+\node[st=orange] (e) at (4.4,-2.3) {importance balancing:\\bin by peak $\alpha$,\\draw $N/4$ per bin};
+\node[st=green] (f) at (0,-2.3) {train / val / test files\\$\thetav_\text{norm}$, $T_\text{norm}$, $\alpha(f)$};
+\draw[arr] (a) -- (b); \draw[arr] (b) -- (c); \draw[arr] (c) -- (d); \draw[arr] (d) -- (e); \draw[arr] (e) -- (f);
+\end{tikzpicture}
+\end{adjustbox}
+\caption{Synthetic data generation pipeline (repeated with different seeds for the training, validation and test
+splits).}
+\label{fig:datapipe}
+\end{figure}
+
+\Cref{fig:datapipe} summarises the data-generation pipeline.
+
+\section{Latin hypercube sampling}
+Latin hypercube sampling (LHS)~\cite{mckay1979} divides each of the 15 dimensions into $N$ equal-probability strata
+and places exactly one sample in each stratum of every dimension. It covers the space more evenly than independent
+random sampling. After sampling, the branches are sorted by $\tau$ (keeping each $(E_i,\tau_i)$ pair together), which
+removes the permutation symmetry of the GMM: any reordering of the branches is the same material.
+
+\section{The imbalance problem and importance sampling}
+Uniform sampling produces a training set that is almost useless. Of 20\,000 uniformly sampled materials, 78\% never
+absorb more than 10\% at any frequency, and only 1.3\% reach a peak absorption above 0.5 (mean $\alpha=0.011$). The
+reason is the impedance mismatch of \cref{fig:impedance}: most of the volume of the design space is stiff material
+that reflects sound. In a pilot run, a surrogate trained on such data learned to predict $\alpha\approx0$
+nearly everywhere ($R^2\approx-0.06$).
+
+The set is therefore rebalanced by importance sampling. $12N$ candidates are generated, binned by their peak absorption
+into $[0,0.1)$, $[0.1,0.3)$, $[0.3,0.6)$ and $[0.6,1]$, and an equal share of $N/4$ is drawn from each bin. If a bin
+has too few samples, the shortfall is filled with the remaining samples of highest peak absorption. In the final set
+the shares are 25\%, 25\%, 42\% and 8\% (the top bin is naturally scarce), and 15\% of samples have a peak above 0.5,
+an elevenfold increase (\cref{fig:balancing}). Every sample is still an exact physics evaluation, so only the
+\emph{distribution} changes, not the physics.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.7\textwidth]{10_balancing.png}
+\caption{Distribution of peak absorption per sample: uniform LHS vs the balanced training set (log density).}
+\label{fig:balancing}
+\end{figure}
+
+\section{Final dataset}
+\begin{table}[ht]
+\centering
+\caption{Synthetic dataset (64 frequencies, 50\,Hz--10\,kHz, band-averaged).}
+\label{tab:dataset}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Split & Samples & mean $\alpha$ & max $\alpha$ & share with peak $\alpha>0.5$\\
+\midrule
+Train & 40\,000 & 0.057 & 0.989 & 0.15\\
+Validation & 5\,000 & 0.058 & 0.986 & 0.15\\
+Test & 5\,000 & 0.057 & 0.974 & 0.15\\
+\bottomrule
+\end{tabular}
+\end{table}
+The three splits use different random seeds and are generated independently. Generating the full set (600\,000
+physics evaluations including oversampling) takes about 40\,s on a laptop CPU, compared with about 4\,minutes per sample (more than 60 CPU-hours for 1000 samples) for the
+COMSOL pipeline of the preceding work. Each sample stores $\thetav$, its normalised version
+$\thetav_\text{norm}\in[0,1]^{15}$, the temperature and the 64-point absorption spectrum. All networks work with
+$\thetav_\text{norm}$ and $T_\text{norm}=(T-15)/35$.

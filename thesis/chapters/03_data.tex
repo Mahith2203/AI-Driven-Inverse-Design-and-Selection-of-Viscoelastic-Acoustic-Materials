@@ -1,0 +1,193 @@
+\chapter{Data Sources and Real-Material Library}
+\label{ch:data}
+
+The framework needs three kinds of real data: (i)~viscoelastic properties of real materials, to build the selection
+library; (ii)~measured absorption spectra, to validate the physics; and (iii)~noise spectra, to define design targets.
+A key constraint was that only openly accessible data could be used. \Cref{tab:sources} lists what was found,
+obtained and used.
+
+\Cref{fig:flow_data} shows the flowchart of this chapter.
+
+\chapterflow{\begin{tikzpicture}[flow]
+\node[fin=2.3cm] (a) {Search open sources\\(DMA, datasheets,\\papers, datasets)};
+\node[fin=2.3cm, right=of a] (b) {Obtain data\\(downloads,\\user uploads)};
+\node[fdec=1.9cm, right=of b] (c) {full $E^*(f)$\\+ shift data?};
+\node[fstep=2.3cm, right=of c] (d) {Fit 5-branch Prony\\+ WLF/Arrhenius};
+\node[fdec=1.9cm, right=of d] (e) {consistent?\\$R^2$, K--K};
+\node[fout=2.3cm, right=of e] (f) {Library entry\\with flags};
+\node[fbad=2.3cm, below=0.9cm of c] (x) {Exclude, record\\reason};
+\node[fstep=2.3cm, below=0.9cm of e] (w) {Damping-weighted\\fit; flag the\\assumption};
+\node[fin=2.3cm, below=0.9cm of a] (m) {Measured $\alpha$,\\noise spectra};
+\node[fout=2.3cm, below=0.9cm of b] (m2) {Validation set\\(Ch.~\ref{ch:physics}),\\targets (Ch.~\ref{ch:selection})};
+\draw[farr] (a)--(b); \draw[farr] (b)--(c); \draw[farr] (c)--node[flab,above]{yes}(d); \draw[farr] (d)--(e);
+\draw[farr] (e)--node[flab,above]{yes}(f); \draw[farr] (c)--node[flab,right]{no}(x); \draw[farr] (e)--node[flab,right]{no}(w);
+\draw[farr] (w.east) -| (f.south); \draw[farr] (m)--(m2); \draw[farr] (b.south west) -- (m.north east);
+\end{tikzpicture}}{Flowchart of \cref{ch:data}: from open data to the real-material library.}{fig:flow_data}
+
+\begin{table}[ht]
+\centering\small
+\caption{Data sources used in this work.}
+\label{tab:sources}
+\begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}p{3.7cm}p{5.2cm}p{2.7cm}p{2.2cm}@{}}
+\toprule
+Source & Content & Use & Licence\\
+\midrule
+3M SJ-2040X datasheet~\cite{3mSJ2040X} & ISD 113 nomograph: $G'$, $\eta$ vs reduced frequency, 10 isotherms & library (digitised) & datasheet\\
+NREL \emph{pyvisco}~\cite{pyvisco,springer2020} & two DMTA sets of a PV-module polymer & library, TTS practice & BSD-3\\
+Sun et al.\ 2026~\cite{sun2026pcabs} & PC/ABS: Prony series, Tg, $E_a$ & library & CC BY\\
+Fejdy\'s et al.\ 2025~\cite{fejdys2025foams} & 5 commercial foams: $E',E''$ at 4 freq., 5 temps; density & library (tabulated) & CC BY\\
+Wang et al.\ 2022~\cite{wang2022damping} & acrylic damping film: tan\,$\delta$ peaks & library (excluded) & CC BY\\
+Naya et al.\ 2013 (R \emph{TTS})~\cite{naya2013} & PC storage modulus, 147--153\,\si{\celsius} & TTS practice & GPL\\
+Siltumens et al.\ 2025~\cite{siltumens2025} & ISO 10534-2 absorption, 5 textile panels, 6.25\,Hz resolution & validation, porous library & CC BY 4.0\\
+ESC-50~\cite{piczak2015} & 2000 labelled environmental sound clips & noise targets & CC BY-NC\\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+Several other relevant sources (the PoLyInfo database~\cite{polyinfo}, the FOAM~01/02 impedance-tube datasets on
+Zenodo, a curated polymer $T_g$ dataset) could not be downloaded in the computing environment used. They are listed as
+future data in \cref{ch:conclusion}.
+
+% ---------------------------------------------------------------------------------------------
+\section{3M ISD 113: digitising a manufacturer nomograph}
+\label{sec:isd113}
+3M ISD 113 is a commercial viscoelastic damping polymer (its chemistry is not stated in the datasheet), sold as the
+core of SJ-2040X constrained-layer damping tape. The datasheet~\cite{3mSJ2040X} gives the density (0.98\,g/cm$^3$), the DMTA conditions (isothermal
+measurements at 0.3--30\,Hz with TTS) and a reduced-frequency nomograph (\cref{fig:nomograph}).
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.85\textwidth]{ISD113_nomograph.png}
+\caption{ISD 113 nomograph from the 3M SJ-2040X datasheet~\cite{3mSJ2040X}. Squares: $G'$ (MPa); diamonds: loss
+factor; oblique lines: isotherms from $-20$ to 70\,\si{\celsius}; right axis: frequency.}
+\label{fig:nomograph}
+\end{figure}
+
+\paragraph{Digitisation.} The nomograph was extracted from the PDF as three stacked images (1924\,px wide) and
+digitised automatically:
+\begin{enumerate}
+\item The logarithmic axis was calibrated from the decade gridlines (165.2\,px/decade). The same scale holds for
+  $G'$ [MPa], loss factor and frequency [Hz].
+\item Markers were isolated by morphological opening (removing thin grid and isotherm lines), labelled as connected
+  components and classified as squares ($G'$) or diamonds ($\eta$) by area and shape. Overlapping markers were split
+  by $k$-means on pixel coordinates. Result: 36 $G'$ and 37 $\eta$ points.
+\item The ten isotherms were found by masking gridlines and markers and searching for the common slope that maximises
+  the sharpness of the histogram of line intercepts (slope $-1.255$\,px/px). The detected line ends match the printed
+  temperature labels to within 4\,px.
+\item The reduced frequency of each marker at $T_\text{ref}$ was read from the reference isotherm at the marker's
+  horizontal position. The vertical offsets between isotherms give the shift factors. WLF fitted to these offsets has
+  $R^2\approx1.000$ ($C_1=6.02$, $C_2=133.6$\,K at 25\,\si{\celsius}).
+\end{enumerate}
+\Cref{fig:digitise} overlays the detected points and lines on the original; all markers are captured.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.8\textwidth]{fig_ISD113_digitisation_check.png}
+\caption{Digitisation check: detected $G'$ (red) and loss-factor (blue) markers and the ten fitted isotherms (green)
+drawn on the original nomograph.}
+\label{fig:digitise}
+\end{figure}
+
+\paragraph{Prony fit and a Kramers--Kronig inconsistency.} $G''$ was obtained as $\eta\,G'$, with $\eta$ interpolated at
+the $G'$ positions, and a 5-branch GMM was fitted in log space. A fit weighted equally on $\log G'$ and $\log G''$ reaches
+$R^2=0.995$ for both but over-predicts the loss factor between 80 and 300\,Hz (peak 1.5--1.8 vs 1.1). The reason is
+physical. For any causal linear material, $\eta\approx\frac{\pi}{2}\,\mathrm{d}\log G'/\mathrm{d}\log f$ locally (a
+consequence of the Kramers--Kronig relations~\cite{booij1982}). In that band the datasheet's $G'$ rises with a slope
+implying $\eta\approx1.4$, while the printed loss factor is 1.08. The two printed curves are mutually inconsistent, so
+no causal model can match both. Because damping matters most here, the library uses a \emph{damping-weighted} fit
+(weights 0.2/0.5/5 on $\log G'$, $\log G''$, $\log\eta$). It holds $\eta$ within $\pm0.09$ everywhere ($R^2_{G'}=0.981$,
+$R^2_{G''}=0.982$), at the cost of up to 50\% error in $G'$ near 80--300\,Hz (\cref{fig:isdfit}).
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{fig_ISD113_fit.png}
+\caption{ISD 113 master curve at 25\,\si{\celsius}. Solid: damping-weighted 5-branch fit (used in the library);
+dashed: modulus-weighted fit. Green band: operating window (20\,Hz--20\,kHz at 21--44\,\si{\celsius}).}
+\label{fig:isdfit}
+\end{figure}
+
+% ---------------------------------------------------------------------------------------------
+\section{NREL DMTA data: building master curves}
+The \emph{pyvisco} repository~\cite{pyvisco} contains two real DMTA data sets for a photovoltaic-module
+polymer~\cite{springer2020}. On inspection they were found to belong to \emph{different samples}: at
+25\,\si{\celsius} and 1\,Hz the raw data give $E'\approx5.7$\,GPa, while the master curve gives about 0.13\,GPa. They are
+therefore kept as two library entries.
+\begin{itemize}
+\item \textbf{NREL-A} (master curve, $10^{-12}$--$10^{14}$\,Hz, 21 shift factors, $T_\text{ref}=-5$\,\si{\celsius}). WLF
+  was fitted to the supplied shift factors ($R^2=0.996$) and re-referenced to 25\,\si{\celsius} ($C_1=20.5$,
+  $C_2=168.5$\,K). A 5-branch fit over the operating window gives $R^2=0.919$.
+\item \textbf{NREL-B} (21 raw isotherms, $-50$ to 100\,\si{\celsius}, 0.1--100\,Hz). The master curve was built here by
+  sequential horizontal shifting of $\log E'$ (aligning the frequencies at which neighbouring isotherms reach the same
+  modulus). The resulting shift factors fit WLF with $R^2=0.993$. The tan\,$\delta$ peak at 1\,Hz gives
+  $T_g\approx77.5$\,\si{\celsius}. The loss spectrum is broad and flat, and a 5-branch model fits $E''$ poorly
+  ($R^2=0.14$; 10 branches give 0.86). This is an early indication that 5 branches can be too few for real
+  polymers (\cref{sec:branches}).
+\end{itemize}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{fig_nrel_fits.png}
+\caption{5-branch GMM fits to the NREL master curves within the operating window (green).}
+\label{fig:nrel}
+\end{figure}
+
+% ---------------------------------------------------------------------------------------------
+\section{Published data: PC/ABS, foams and an acrylic film}
+\paragraph{PC/ABS~\cite{sun2026pcabs}.} The paper reports a 6-term Prony series at $T_\text{ref}=115.8$\,\si{\celsius}
+($R^2=0.998$) and notes that two terms with equal $\tau=0.065$\,s are non-identifiable and may be merged
+(869\,MPa). That merge gives exactly 5 branches. WLF is invalid 90\,K below $T_g$ (the denominator
+$C_2+T-T_\text{ref}$ becomes negative), so the Arrhenius shift with the paper's $E_a=335$\,kJ/mol is used. The blend is
+glassy at 21--44\,\si{\celsius} and serves as a stiff ``negative control''.
+
+\paragraph{Commercial foams~\cite{fejdys2025foams}.} Five foams with trade names, producers and densities (PE, PE-co-EVA,
+two polyurethanes, NBR/PVC; 30--220\,kg/m$^3$) were characterised in compression DMTA. Tables~4--5 of the paper were
+transcribed, and every number was checked programmatically against the paper text (0 mismatches). With only 4
+frequencies and 5 temperatures per foam, a Prony fit is under-determined, and a foam is in any case a poroelastic
+medium rather than a homogeneous solid. The foams are stored in the library but excluded from the physics ranking.
+
+\paragraph{Acrylic damping film~\cite{wang2022damping}.} Only the tan\,$\delta$ peak values are given numerically
+($T_g=37.4$\,\si{\celsius} at 1\,Hz, 0.515), so it is excluded until its figures are digitised.
+
+% ---------------------------------------------------------------------------------------------
+\section{Measured absorption: recycled-textile panels}
+Siltumens et al.~\cite{siltumens2025} measured five panels made from shredded textile waste bound with 15\,wt\% starch
+(wool, polyester, linen, cotton, mixed) by ISO 10534-2: three specimens, three repeats each, 6.25--6393.75\,Hz. The
+published means and standard deviations were recomputed from the raw file and agree to within $10^{-15}$. Their use for
+validation is described in \cref{sec:porousval}.
+
+% ---------------------------------------------------------------------------------------------
+\section{Noise spectra}
+Ten machine and transport classes of ESC-50~\cite{piczak2015} (engine, train, airplane, helicopter, chainsaw, hand saw,
+vacuum cleaner, washing machine, car horn, siren; 40 clips each) were converted to 1/3-octave spectra. In each 5\,s clip
+the digital-silence padding was removed by an activity gate (50\,ms frames within 30\,dB of the loudest frame). The
+remaining signal was analysed with Welch's method (8192-point segments), the band energies were normalised per clip and
+averaged per class. The recordings are uncalibrated, so only the spectral \emph{shape} is used, and bands below 80\,Hz
+are discarded because consumer microphones roll off there (\cref{fig:noisetarget}, left).
+
+% ---------------------------------------------------------------------------------------------
+\section{The selection library}
+\Cref{tab:library} lists the library after curation. Every value not taken from the material's own source is recorded
+in \texttt{configs/library\_overrides.yaml} and carried into every output as a flag.
+
+\begin{table}[ht]
+\centering\small
+\caption{Real-material library used for selection (8 evaluable materials; 8 stored but excluded).}
+\label{tab:library}
+\begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}llp{3.2cm}lp{4.2cm}@{}}
+\toprule
+ID & Class & Key parameters & $\rho$ [kg/m$^3$] & Flags / assumptions\\
+\midrule
+3M-ISD113 & visco. (shear) & 5-branch, WLF 6.02/133.6 & 980 & datasheet ``typical''; damping-weighted fit\\
+NREL-A & visco. (tension) & 5-branch, WLF 20.5/168.5 & 1000$^\dagger$ & density assumed\\
+NREL-B & visco. (tension) & 5-branch, WLF 94.5/474 & 1000$^\dagger$ & poor $E''$ fit\\
+PCABS-Sun26 & visco. (tension) & 5-branch, Arrhenius 335\,kJ/mol & 1130$^\dagger$ & glassy at 21--44\,\si{\celsius}\\
+TEX-POLYESTER & porous (Miki) & $\sigma=52\,193$ & -- & $\sigma$ fitted, thickness free\\
+TEX-WOOL & porous (Miki) & $\sigma=85\,875$ & -- & as above\\
+TEX-MIXED & porous (Miki) & $\sigma=1\,510$ & -- & as above\\
+TEX-LINEN & porous (Miki) & $\sigma=403$ & -- & as above\\
+\midrule
+\multicolumn{5}{@{}l}{Excluded: 5 foams (tabulated only), acrylic film, PC (E$'$ only), TEX-COTTON (model fails, \cref{sec:porousval}).}\\
+\bottomrule
+\multicolumn{5}{@{}l}{\footnotesize $^\dagger$ assumed typical value; not reported in the source.}
+\end{tabular}\end{adjustbox}
+\end{table}

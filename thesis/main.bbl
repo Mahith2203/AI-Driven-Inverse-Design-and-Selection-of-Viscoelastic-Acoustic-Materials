@@ -1,0 +1,325 @@
+\begin{thebibliography}{46}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[Sriraj(2026)]{sriraj2026}
+Tammana Sriraj.
+\newblock \emph{Physics-Informed Neural Network for Viscoelastic Metamaterial
+  Selection for Acoustic Damping}.
+\newblock Dual degree thesis, Department of Metallurgical and Materials
+  Engineering, Indian Institute of Technology Madras, 2026.
+
+\bibitem[Springer(2022)]{pyvisco}
+Martin Springer.
+\newblock {PYVISCO}: A {Python} library for identifying {Prony} series
+  parameters of linear viscoelastic materials.
+\newblock Software, National Renewable Energy Laboratory, 2022.
+
+\bibitem[Siltumens et~al.(2025)Siltumens, Grinfelde, Brencis, and
+  Paeglitis]{siltumens2025}
+Kristaps Siltumens, Inga Grinfelde, Raitis Brencis, and Andris Paeglitis.
+\newblock Sound absorption coefficient data for laboratory-produced
+  sound-absorbing panels from textile waste.
+\newblock \emph{Data}, 10\penalty0 (12):\penalty0 199, 2025.
+\newblock \doi{10.3390/data10120199}.
+
+\bibitem[Piczak(2015)]{piczak2015}
+Karol~J. Piczak.
+\newblock {ESC}: Dataset for environmental sound classification.
+\newblock In \emph{Proceedings of the 23rd ACM International Conference on
+  Multimedia}, pages 1015--1018, 2015.
+\newblock \doi{10.1145/2733373.2806390}.
+
+\bibitem[Sun et~al.(2026)Sun, Deng, Wang, Jian, Bai, Chu, Hou, and
+  He]{sun2026pcabs}
+Yancai Sun, Wenzhong Deng, Haoran Wang, Ranran Jian, Wenjuan Bai, Dianming Chu,
+  Peiwu Hou, and Yan He.
+\newblock Machine-learning-assisted viscoelastic characterization of {PC/ABS}
+  blends via multi-frequency dynamic mechanical analysis.
+\newblock \emph{Polymers}, 18:\penalty0 599, 2026.
+\newblock \doi{10.3390/polym18050599}.
+
+\bibitem[Fejdy{\'s} et~al.(2025)Fejdy{\'s}, Klich, Cichosz, and
+  Kudli{\'n}ska]{fejdys2025foams}
+Marzena Fejdy{\'s}, Marek Klich, Stefan Cichosz, and Ma{\l}gorzata
+  Kudli{\'n}ska.
+\newblock Preliminary study on the dynamic mechanical thermal analysis of
+  polymer foams for use in impact resistant systems design.
+\newblock \emph{Scientific Reports}, 15:\penalty0 39074, 2025.
+\newblock \doi{10.1038/s41598-025-25803-w}.
+
+\bibitem[Wang et~al.(2022)Wang, Liao, Huang, Yu, Yan, and Li]{wang2022damping}
+Fei Wang, Jianbin Liao, Chaoming Huang, Hongliang Yu, Jin Yan, and Hanlin Li.
+\newblock Study on the damping dynamics characteristics of a viscoelastic
+  damping material.
+\newblock \emph{Processes}, 10\penalty0 (4):\penalty0 635, 2022.
+\newblock \doi{10.3390/pr10040635}.
+
+\bibitem[{3M Company}(2026)]{3mSJ2040X}
+{3M Company}.
+\newblock {3M} layered viscoelastic damping polymer {SJ-2040X}: Technical data.
+\newblock Technical data sheet 60-5005-0669-0, 3M Display \& Electronics, St.\
+  Paul, MN, 2026.
+
+\bibitem[Garg et~al.(2023)Garg, Kumar, Gautam, Gandhi, and
+  Gupta]{garg2023india}
+Naveen Garg, Saurabh Kumar, Chitra Gautam, Vishal Gandhi, and Nalin~Kumar
+  Gupta.
+\newblock Evaluation and analysis of long-term environmental noise levels in 7
+  major cities of india.
+\newblock \emph{Archives of Acoustics}, 48\penalty0 (1):\penalty0 103--126,
+  2023.
+\newblock \doi{10.24425/aoa.2023.144265}.
+
+\bibitem[{ISO}(2023)]{iso10534}
+{ISO}.
+\newblock {ISO 10534-2:2023} acoustics -- determination of acoustic properties
+  in impedance tubes -- part 2: Two-microphone technique for normal sound
+  absorption coefficient and normal surface impedance.
+\newblock International Organization for Standardization, Geneva, 2023.
+
+\bibitem[Ferry(1980)]{ferry1980}
+John~D. Ferry.
+\newblock \emph{Viscoelastic Properties of Polymers}.
+\newblock Wiley, New York, 3rd edition, 1980.
+
+\bibitem[Nashif et~al.(1985)Nashif, Jones, and Henderson]{nashif1985}
+Ahid~D. Nashif, David I.~G. Jones, and John~P. Henderson.
+\newblock \emph{Vibration Damping}.
+\newblock Wiley, New York, 1985.
+
+\bibitem[Tschoegl(1989)]{tschoegl1989}
+Nicholas~W. Tschoegl.
+\newblock \emph{The Phenomenological Theory of Linear Viscoelastic Behavior}.
+\newblock Springer, Berlin, 1989.
+
+\bibitem[Park and Schapery(1999)]{park1999}
+S.~W. Park and R.~A. Schapery.
+\newblock Methods of interconversion between linear viscoelastic material
+  functions. {Part I}---a numerical method based on {Prony} series.
+\newblock \emph{International Journal of Solids and Structures}, 36\penalty0
+  (11):\penalty0 1653--1675, 1999.
+
+\bibitem[Booij and Thoone(1982)]{booij1982}
+H.~C. Booij and G.~P. J.~M. Thoone.
+\newblock Generalization of {Kramers-Kronig} transforms and some approximations
+  of relations between viscoelastic quantities.
+\newblock \emph{Rheologica Acta}, 21\penalty0 (1):\penalty0 15--24, 1982.
+
+\bibitem[Williams et~al.(1955)Williams, Landel, and Ferry]{wlf1955}
+Malcolm~L. Williams, Robert~F. Landel, and John~D. Ferry.
+\newblock The temperature dependence of relaxation mechanisms in amorphous
+  polymers and other glass-forming liquids.
+\newblock \emph{Journal of the American Chemical Society}, 77\penalty0
+  (14):\penalty0 3701--3707, 1955.
+
+\bibitem[Kinsler et~al.(2000)Kinsler, Frey, Coppens, and Sanders]{kinsler2000}
+Lawrence~E. Kinsler, Austin~R. Frey, Alan~B. Coppens, and James~V. Sanders.
+\newblock \emph{Fundamentals of Acoustics}.
+\newblock Wiley, New York, 4th edition, 2000.
+
+\bibitem[Cox and D'Antonio(2016)]{cox2016}
+Trevor~J. Cox and Peter D'Antonio.
+\newblock \emph{Acoustic Absorbers and Diffusers: Theory, Design and
+  Application}.
+\newblock CRC Press, Boca Raton, 3rd edition, 2016.
+
+\bibitem[Allard and Atalla(2009)]{allard2009}
+Jean~F. Allard and Noureddine Atalla.
+\newblock \emph{Propagation of Sound in Porous Media: Modelling Sound Absorbing
+  Materials}.
+\newblock Wiley, Chichester, 2nd edition, 2009.
+
+\bibitem[Delany and Bazley(1970)]{delany1970}
+M.~E. Delany and E.~N. Bazley.
+\newblock Acoustical properties of fibrous absorbent materials.
+\newblock \emph{Applied Acoustics}, 3\penalty0 (2):\penalty0 105--116, 1970.
+
+\bibitem[Miki(1990)]{miki1990}
+Yasushi Miki.
+\newblock Acoustical properties of porous materials---modifications of
+  {Delany-Bazley} models.
+\newblock \emph{Journal of the Acoustical Society of Japan (E)}, 11\penalty0
+  (1):\penalty0 19--24, 1990.
+
+\bibitem[{IEC}(2013)]{iec61672}
+{IEC}.
+\newblock {IEC 61672-1:2013} electroacoustics -- sound level meters -- part 1:
+  Specifications.
+\newblock International Electrotechnical Commission, Geneva, 2013.
+
+\bibitem[Raissi et~al.(2019)Raissi, Perdikaris, and Karniadakis]{raissi2019}
+Maziar Raissi, Paris Perdikaris, and George~E. Karniadakis.
+\newblock Physics-informed neural networks: A deep learning framework for
+  solving forward and inverse problems involving nonlinear partial differential
+  equations.
+\newblock \emph{Journal of Computational Physics}, 378:\penalty0 686--707,
+  2019.
+
+\bibitem[Li et~al.(2021)Li, Kovachki, Azizzadenesheli, Liu, Bhattacharya,
+  Stuart, and Anandkumar]{li2021fno}
+Zongyi Li, Nikola Kovachki, Kamyar Azizzadenesheli, Burigede Liu, Kaushik
+  Bhattacharya, Andrew Stuart, and Anima Anandkumar.
+\newblock Fourier neural operator for parametric partial differential
+  equations.
+\newblock In \emph{International Conference on Learning Representations
+  (ICLR)}, 2021.
+
+\bibitem[Bishop(1994)]{bishop1994}
+Christopher~M. Bishop.
+\newblock Mixture density networks.
+\newblock Technical Report NCRG/94/004, Aston University, 1994.
+
+\bibitem[Liu et~al.(2018)Liu, Tan, Khoram, and Yu]{liu2018tandem}
+Dianjing Liu, Yixuan Tan, Erfan Khoram, and Zongfu Yu.
+\newblock Training deep neural networks for the inverse design of nanophotonic
+  structures.
+\newblock \emph{ACS Photonics}, 5\penalty0 (4):\penalty0 1365--1369, 2018.
+
+\bibitem[Kingma and Welling(2014)]{kingma2014vae}
+Diederik~P. Kingma and Max Welling.
+\newblock Auto-encoding variational {Bayes}.
+\newblock In \emph{International Conference on Learning Representations
+  (ICLR)}, 2014.
+
+\bibitem[Sohn et~al.(2015)Sohn, Lee, and Yan]{sohn2015cvae}
+Kihyuk Sohn, Honglak Lee, and Xinchen Yan.
+\newblock Learning structured output representation using deep conditional
+  generative models.
+\newblock In \emph{Advances in Neural Information Processing Systems
+  (NeurIPS)}, volume~28, 2015.
+
+\bibitem[Ardizzone et~al.(2019)Ardizzone, Kruse, Wirkert, Rahner, Pellegrini,
+  Klessen, Maier-Hein, Rother, and K{\"o}the]{ardizzone2019}
+Lynton Ardizzone, Jakob Kruse, Sebastian Wirkert, Daniel Rahner, Eric~W.
+  Pellegrini, Ralf~S. Klessen, Lena Maier-Hein, Carsten Rother, and Ullrich
+  K{\"o}the.
+\newblock Analyzing inverse problems with invertible neural networks.
+\newblock In \emph{International Conference on Learning Representations
+  (ICLR)}, 2019.
+
+\bibitem[Paszke et~al.(2019)]{paszke2019}
+Adam Paszke et~al.
+\newblock {PyTorch}: An imperative style, high-performance deep learning
+  library.
+\newblock In \emph{Advances in Neural Information Processing Systems
+  (NeurIPS)}, volume~32, 2019.
+
+\bibitem[Bowman et~al.(2016)Bowman, Vilnis, Vinyals, Dai, Jozefowicz, and
+  Bengio]{bowman2016}
+Samuel~R. Bowman, Luke Vilnis, Oriol Vinyals, Andrew~M. Dai, Rafal Jozefowicz,
+  and Samy Bengio.
+\newblock Generating sentences from a continuous space.
+\newblock In \emph{Proceedings of the 20th SIGNLL Conference on Computational
+  Natural Language Learning (CoNLL)}, pages 10--21, 2016.
+
+\bibitem[Kingma et~al.(2016)Kingma, Salimans, Jozefowicz, Chen, Sutskever, and
+  Welling]{kingma2016iaf}
+Diederik~P. Kingma, Tim Salimans, Rafal Jozefowicz, Xi~Chen, Ilya Sutskever,
+  and Max Welling.
+\newblock Improved variational inference with inverse autoregressive flow.
+\newblock In \emph{Advances in Neural Information Processing Systems
+  (NeurIPS)}, volume~29, 2016.
+
+\bibitem[Ma and Sheng(2016)]{ma2016metamaterials}
+Guancong Ma and Ping Sheng.
+\newblock Acoustic metamaterials: From local resonances to broad horizons.
+\newblock \emph{Science Advances}, 2\penalty0 (2):\penalty0 e1501595, 2016.
+
+\bibitem[Cummer et~al.(2016)Cummer, Christensen, and Al{\`u}]{cummer2016}
+Steven~A. Cummer, Johan Christensen, and Andrea Al{\`u}.
+\newblock Controlling sound with acoustic metamaterials.
+\newblock \emph{Nature Reviews Materials}, 1:\penalty0 16001, 2016.
+
+\bibitem[Springer and Bosco(2020)]{springer2020}
+Martin Springer and Nick Bosco.
+\newblock Linear viscoelastic characterization of electrically conductive
+  adhesives used as interconnect in photovoltaic modules.
+\newblock \emph{Progress in Photovoltaics: Research and Applications},
+  28\penalty0 (7):\penalty0 659--681, 2020.
+\newblock \doi{10.1002/pip.3257}.
+
+\bibitem[Naya et~al.(2013)Naya, Meneses, Tarr{\'i}o-Saavedra, Artiaga,
+  L{\'o}pez-Beceiro, and Gracia-Fern{\'a}ndez]{naya2013}
+S.~Naya, A.~Meneses, J.~Tarr{\'i}o-Saavedra, R.~Artiaga, J.~L{\'o}pez-Beceiro,
+  and C.~Gracia-Fern{\'a}ndez.
+\newblock New method for estimating shift factors in time--temperature
+  superposition models.
+\newblock \emph{Journal of Thermal Analysis and Calorimetry}, 2013.
+\newblock \doi{10.1007/s10973-013-3193-1}.
+
+\bibitem[Ishii et~al.(2024)]{polyinfo}
+Ishii et~al.
+\newblock {NIMS} polymer database {PoLyInfo} ({I}): an overarching view of half
+  a million data points.
+\newblock \emph{Science and Technology of Advanced Materials: Methods}, 2024.
+\newblock \doi{10.1080/27660400.2024.2354649}.
+
+\bibitem[McKay et~al.(1979)McKay, Beckman, and Conover]{mckay1979}
+M.~D. McKay, R.~J. Beckman, and W.~J. Conover.
+\newblock A comparison of three methods for selecting values of input variables
+  in the analysis of output from a computer code.
+\newblock \emph{Technometrics}, 21\penalty0 (2):\penalty0 239--245, 1979.
+
+\bibitem[Elfwing et~al.(2018)Elfwing, Uchibe, and Doya]{elfwing2018silu}
+Stefan Elfwing, Eiji Uchibe, and Kenji Doya.
+\newblock Sigmoid-weighted linear units for neural network function
+  approximation in reinforcement learning.
+\newblock \emph{Neural Networks}, 107:\penalty0 3--11, 2018.
+
+\bibitem[Loshchilov and Hutter(2019)]{loshchilov2019adamw}
+Ilya Loshchilov and Frank Hutter.
+\newblock Decoupled weight decay regularization.
+\newblock In \emph{International Conference on Learning Representations
+  (ICLR)}, 2019.
+
+\bibitem[Kingma and Ba(2015)]{kingma2015adam}
+Diederik~P. Kingma and Jimmy Ba.
+\newblock Adam: A method for stochastic optimization.
+\newblock In \emph{International Conference on Learning Representations
+  (ICLR)}, 2015.
+
+\bibitem[Emmerich et~al.(2025)Emmerich, Aste, Brand{\~a}o, Nolan, Cuenca,
+  Svensson, Maeder, Marburg, and Zea]{emmerich2025}
+Leon Emmerich, Patrik Aste, Eric Brand{\~a}o, M{\'e}lanie Nolan, Jacques
+  Cuenca, U.~Peter Svensson, Marcus Maeder, Steffen Marburg, and Elias Zea.
+\newblock A data-driven two-microphone method for in-situ sound absorption
+  measurements.
+\newblock arXiv preprint arXiv:2502.04143, 2025.
+\newblock URL \url{https://arxiv.org/abs/2502.04143}.
+
+\bibitem[Zhang et~al.(2023)Zhang, Liu, Ma, et~al.]{zhang2023acta}
+H.~Zhang, J.~Liu, W.~Ma, et~al.
+\newblock Learning to inversely design acoustic metamaterials for enhanced
+  performance.
+\newblock \emph{Acta Mechanica Sinica}, 39:\penalty0 722426, 2023.
+\newblock \doi{10.1007/s10409-023-22426-x}.
+
+\bibitem[Weeratunge et~al.(2022)Weeratunge, Shireen, Iyer, Sandberg, Halgamuge,
+  Menzel, Phillips, and Hajizadeh]{weeratunge2022}
+Hansani Weeratunge, Zakiya Shireen, Sagar Iyer, Richard Sandberg, Saman
+  Halgamuge, Adrian Menzel, Andrew Phillips, and Elnaz Hajizadeh.
+\newblock A machine learning accelerated inverse design of underwater acoustic
+  polyurethane coatings with cylindrical voids.
+\newblock arXiv preprint arXiv:2203.04409, 2022.
+\newblock URL \url{https://arxiv.org/abs/2203.04409}.
+
+\bibitem[Ciaburro et~al.(2020)Ciaburro, Iannace, Puyana-Romero, and
+  Trematerra]{ciaburro2020}
+Giuseppe Ciaburro, Gino Iannace, Virginia Puyana-Romero, and Amelia Trematerra.
+\newblock A comparison between numerical simulation models for the prediction
+  of acoustic behavior of giant reeds shredded.
+\newblock \emph{Applied Sciences}, 10\penalty0 (19):\penalty0 6881, 2020.
+\newblock \doi{10.3390/app10196881}.
+
+\bibitem[Mahesh et~al.(2024)Mahesh, Ranjith, and Mini]{mahesh2024}
+K.~Mahesh, S.~K. Ranjith, and R.~S. Mini.
+\newblock A deep autoencoder based approach for the inverse design of an
+  acoustic-absorber.
+\newblock \emph{Engineering with Computers}, 40:\penalty0 279--300, 2024.
+\newblock \doi{10.1007/s00366-023-01789-9}.
+
+\end{thebibliography}

@@ -1,0 +1,80 @@
+\chapter{Discussion}
+\label{ch:discussion}
+
+\section{What the AI contributes, and what physics contributes}
+The comparison of five strategies in this work gives a clear division of labour:
+\begin{itemize}
+\item \textbf{Learning the inverse map naively does not work.} The direct network is worse than knowing nothing about
+  the material (\cref{tab:inverse}) and fails completely in design (\cref{tab:sources_design}). Any inverse-design
+  study for absorbers that reports only parameter error, or trains a plain regression from curve to properties, should
+  be read with this in mind.
+\item \textbf{Tandem and generative models make inversion work.} By judging proposals on what they \emph{do} rather than
+  what they \emph{are}, they reduce the re-simulation error by about half and give designs instantly. The cVAE adds
+  diversity, which is useful when several families of solutions exist and constraints decide between them.
+\item \textbf{Exact physics is the strongest ingredient, used at the right place.} Refining network proposals with
+  the exact physics gives by far the best accuracy (median \res{inv.vtwo.tandemphysicsplusrefine.med} vs
+  \res{inv.vtwo.tandemsurrogate.med} for the best network alone). Using the exact physics \emph{inside training} is
+  more nuanced. On in-distribution test targets the smoother surrogate was the easier training signal
+  (\res{inv.vtwo.tandemsurrogate.med} vs \res{inv.vtwo.tandemphysics.med}), but on the out-of-distribution design
+  targets the physics-trained tandem gave the best proposals (\cref{tab:sources_design}). Both are kept in the
+  pipeline.
+\item \textbf{For a single design, AI is an accelerator, not a necessity.} With 300 refinement steps from 16 random
+  starts, physics-only optimisation reaches designs of the same quality as AI-started refinement (within 0.02 in
+  $\Aw$; \cref{tab:sources_design}). The networks pay off when many designs are needed (screening, interactive tools,
+  many noise sources or sites), when time per design matters, or as diverse starting points. This is an honest
+  conclusion, and the framework reports both routes for every design.
+\end{itemize}
+
+\section{Fine-tuning: what mattered}
+\label{sec:fine_tuning_lessons}
+Of all the choices studied, three changed the results substantially and the rest were second order:
+\begin{enumerate}
+\item \textbf{Loss function of the forward surrogate} (BCE on logits vs MSE on a sigmoid): the difference between a
+  working model and a collapsed one.
+\item \textbf{Free bits in the cVAE}: the difference between one candidate and a diverse set.
+\item \textbf{Data distribution} (importance balancing) and \textbf{band averaging}: the surrogate improved from a
+  near-constant predictor to $R^2=0.75$ (balancing plus BCE) and then to 0.91 (band averaging).
+\end{enumerate}
+Architecture choices (depth, width, activation) changed results by a few hundredths of $R^2$. Width helped clearly
+on the reduced study budget, but with the full dataset and long training the wider tuned surrogate
+($R^2=\res{fwd.vtwo.r2}$) was no better than the original ($R^2=\res{fwd.vone.r2}$). The tuning that did pay off at
+full scale was on the inverse side: the surrogate-based tandem (median \res{inv.vone.tandemsurrogate.med} $\to$
+\res{inv.vtwo.tandemsurrogate.med}) and the cVAE (\res{inv.vone.cvaebestofK.med} $\to$ \res{inv.vtwo.cvaebestofK.med},
+diversity \res{inv.vone.cvaebestofK.div} $\to$ \res{inv.vtwo.cvaebestofK.div}). Capacity was not the bottleneck;
+the sharp resonances are. The practical lesson for future work is to spend effort on the data, the loss and the
+physics before searching architectures, and to check every tuning gain at the full budget.
+
+\section{Relation to the preceding work}
+The preceding work~\cite{sriraj2026} built forward surrogates from 1000 COMSOL simulations and concluded that hybrid
+physics--data methods were the next step. This work takes that step in three ways:
+\begin{enumerate}
+\item the data generator is a differentiable analytical model, giving 50\,000 samples in under a minute;
+\item physics is used inside the learning loop (tandem through physics, physics-consistency term in the cVAE) and
+  after it (refinement);
+\item the question is inverted from ``how does this material absorb?'' to ``which material should I use?'', with
+  temperature robustness and real materials.
+\end{enumerate}
+The two works agree that MLP surrogates scale smoothly with data and smooth out sharp spectral features. The
+present work adds that this smoothing is inherited by inverse models trained through a surrogate, and can be avoided
+when exact physics is available.
+
+\section{The physical message}
+The most important result is physical rather than computational: \emph{homogeneous damping polymers are not
+airborne sound absorbers.} An ideal homogeneous viscoelastic absorber must have a modulus of about 1--2\,kPa, which
+is the stiffness of a soft gel. Commercial damping polymers are 10\,MPa to GPa materials. Their high loss factor is
+valuable for structural vibration damping but useless for airborne sound if they are applied as a bulk layer, because
+the sound never enters them. Three routes connect the two worlds, and the framework provides the design targets for
+each:
+\begin{itemize}
+\item \textbf{Porous materials} (fibres, open-cell foams), which the framework already recommends;
+\item \textbf{soft porous--viscoelastic composites}: foams or gels whose \emph{effective} modulus approaches the
+  kPa-level target computed here, while the polymer supplies the loss;
+\item \textbf{structured absorbers} (membranes, Helmholtz resonators, locally resonant metamaterials, as in the
+  appendix of the preceding work), in which a stiff damping polymer is used where it is effective, at a resonating
+  element, rather than as the absorbing bulk.
+\end{itemize}
+
+\section{Limitations}
+The failures met during the project and the limitations of the final framework are collected in
+\cref{ch:limitations}. The most important are the one-dimensional normal-incidence physics, the porous model's
+error relative to the measurement scatter, the small library and the uncalibrated noise spectra.

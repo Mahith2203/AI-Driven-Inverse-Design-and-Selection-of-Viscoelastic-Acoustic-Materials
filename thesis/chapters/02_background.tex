@@ -1,0 +1,295 @@
+\chapter{Background and Literature Review}
+\label{ch:background}
+
+This chapter collects the concepts needed for the rest of the report: linear viscoelasticity and its temperature
+dependence (\cref{sec:visco}), the acoustics of absorbing layers (\cref{sec:acoustics}), noise metrics
+(\cref{sec:noise}), and machine learning for forward and inverse problems (\cref{sec:ml}). It closes with a review of
+the preceding work that motivates this study (\cref{sec:preceding}).
+
+% ===================================================================================================
+\Cref{fig:flow_background} shows the flowchart of this chapter.
+
+\chapterflow{\begin{tikzpicture}[flow]
+\node[fin=2.3cm] (a) {Linear\\viscoelasticity\\GMM, WLF (\cref{sec:visco})};
+\node[fstep=2.3cm, right=of a] (b) {Acoustics of\\absorbing layers\\$Z_s$, $\alpha$ (\cref{sec:acoustics})};
+\node[fstep=2.3cm, right=of b] (c) {Noise metrics\\A-weighting, $\Aw$\\(\cref{sec:noise})};
+\node[fml=2.3cm, right=of c] (d) {ML for forward\\and inverse problems\\(\cref{sec:ml})};
+\node[fin=2.3cm, right=of d] (e) {Preceding work:\\forward surrogate\\(\cref{sec:preceding})};
+\node[fout=2.6cm, below=0.8cm of c] (g) {\textbf{Gap addressed here:} inverse design + real-material selection over a temperature band};
+\draw[farr] (a)--(b); \draw[farr] (b)--(c); \draw[farr] (c)--(d); \draw[farr] (d)--(e);
+\draw[farr] (e.south) |- (g.east); \draw[farr] (a.south) |- (g.west);
+\end{tikzpicture}}{Flowchart of \cref{ch:background}: the concepts, in the order they are built up, and the gap they lead to.}{fig:flow_background}
+
+\section{Linear viscoelasticity}
+\label{sec:visco}
+
+\subsection{Elastic, viscous and viscoelastic response}
+An ideal elastic solid stores all the work done on it and returns it on unloading (a spring). An ideal viscous fluid
+dissipates it (a dashpot). Polymers do both: under sinusoidal strain $\varepsilon(t)=\varepsilon_0 e^{i\omega t}$ the
+stress leads the strain by a phase angle $\delta$, and the ratio defines the complex modulus
+\begin{equation}
+  \Estar(\omega) = \frac{\sigma(t)}{\varepsilon(t)} = E'(\omega) + i E''(\omega), \qquad
+  \eta = \tan\delta = \frac{E''}{E'} .
+  \label{eq:complexmod}
+\end{equation}
+The storage modulus $E'$ measures stiffness (energy stored per cycle) and the loss modulus $E''$ measures dissipation
+(energy lost per cycle, $\pi E''\varepsilon_0^2$). The loss factor $\eta$ is the usual figure of merit for damping
+materials~\cite{ferry1980,nashif1985}. Shear quantities $G^*$ are related to $\Estar$ for an isotropic material by
+$\Estar = 2(1+\nu)G^*$. Rubbery damping polymers are nearly incompressible ($\nu\approx0.49$, so $E\approx3G$).
+
+\subsection{Generalized Maxwell model (Prony series)}
+A Maxwell element is a spring $E_i$ in series with a dashpot of viscosity $E_i\tau_i$, with relaxation time $\tau_i$.
+Placing $n$ such elements in parallel with an equilibrium spring $E_\infty$ gives the generalized Maxwell model
+(GMM, Wiechert model), whose relaxation modulus is a Prony series~\cite{tschoegl1989,park1999}:
+\begin{equation}
+  E(t) = E_\infty + \sum_{i=1}^{n} E_i\, e^{-t/\tau_i}.
+\end{equation}
+Its Fourier transform gives the complex modulus used throughout this work:
+\begin{equation}
+  \Estar(\omega) = E_\infty + \sum_{i=1}^{n} E_i \frac{i\omega\tau_i}{1+i\omega\tau_i},\quad
+  E' = E_\infty + \sum_{i} E_i\frac{\omega^2\tau_i^2}{1+\omega^2\tau_i^2},\quad
+  E'' = \sum_{i} E_i\frac{\omega\tau_i}{1+\omega^2\tau_i^2}.
+  \label{eq:gmm}
+\end{equation}
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\small, scale=0.95,
+  spring/.style={decorate, decoration={zigzag, segment length=4pt, amplitude=3pt}},
+  every node/.style={inner sep=1pt}]
+\draw[very thick] (0,0) -- (0,-5.2);
+\draw[very thick] (9.2,0) -- (9.2,-5.2);
+\node[rotate=90, above] at (0,-2.6) {fixed};
+\node[rotate=90, below] at (9.2,-2.6) {$\sigma(t),\ \varepsilon(t)$};
+\draw (0,-0.5) -- (0.8,-0.5);
+\draw[decorate, decoration={zigzag, segment length=5pt, amplitude=3pt}] (0.8,-0.5) -- (8.4,-0.5);
+\draw (8.4,-0.5) -- (9.2,-0.5);
+\node[above] at (4.6,-0.38) {$E_\infty$ (equilibrium spring)};
+\foreach \y/\lab in {-1.6/1, -2.7/2} {
+  \draw (0,\y) -- (0.8,\y);
+  \draw[decorate, decoration={zigzag, segment length=5pt, amplitude=3pt}] (0.8,\y) -- (3.6,\y);
+  \node[above] at (2.2,\y+0.12) {$E_{\lab}$};
+  \draw (3.6,\y) -- (4.6,\y);
+  \draw (4.6,\y-0.28) -- (6.0,\y-0.28) -- (6.0,\y+0.28) -- (4.6,\y+0.28);
+  \draw (5.4,\y-0.2) -- (5.4,\y+0.2); \draw (5.4,\y) -- (8.4,\y);
+  \node[above] at (5.3,\y+0.3) {$\eta_{\lab}=E_{\lab}\tau_{\lab}$};
+  \draw (8.4,\y) -- (9.2,\y);
+}
+\node at (4.6,-3.55) {$\vdots$};
+\def\y{-4.6}
+\draw (0,\y) -- (0.8,\y);
+\draw[decorate, decoration={zigzag, segment length=5pt, amplitude=3pt}] (0.8,\y) -- (3.6,\y);
+\node[above] at (2.2,\y+0.12) {$E_{n}$};
+\draw (3.6,\y) -- (4.6,\y); \draw (4.6,\y-0.28) -- (6.0,\y-0.28) -- (6.0,\y+0.28) -- (4.6,\y+0.28);
+\draw (5.4,\y-0.2) -- (5.4,\y+0.2); \draw (5.4,\y) -- (8.4,\y); \draw (8.4,\y) -- (9.2,\y);
+\node[above] at (5.3,\y+0.3) {$\eta_{n}=E_{n}\tau_{n}$};
+\node[align=left, anchor=west, font=\footnotesize] at (10.0,-2.6) {each branch: spring $E_i$\\in series with a\\dashpot (viscosity $\eta_i$);\\relaxation time\\$\tau_i=\eta_i/E_i$};
+\end{tikzpicture}
+\caption{The generalized Maxwell (Wiechert) model: an equilibrium spring in parallel with $n$ Maxwell branches. With
+$n=5$ it is the material parameterisation used throughout this work.}
+\label{fig:gmmschematic}
+\end{figure}
+
+\Cref{fig:gmmschematic} shows the mechanical analogue. Each branch contributes a loss peak of height $E_i/2$ at $\omega\tau_i=1$ and a step of height $E_i$ in $E'$
+(\cref{fig:gmmconcept}). Between the rubbery plateau $E_\infty$ ($\omega\to0$) and the glassy plateau
+$E_\infty+\sum E_i$ ($\omega\to\infty$) lies the transition region, where damping is largest. The GMM has three
+properties that make it the right parameterisation for inverse design:
+\begin{enumerate}
+\item With $E_\infty,E_i,\tau_i>0$ it is automatically \emph{causal and dissipative}: $E''\ge0$ at every frequency,
+  and $E'$ and $E''$ satisfy the Kramers--Kronig relations~\cite{booij1982}. Any parameter vector inside the bounds
+  is therefore a physically valid material.
+\item It is the standard input format of finite-element codes (Prony series in ANSYS, Abaqus, COMSOL).
+\item It is easy to fit to measured DMA data.
+\end{enumerate}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{10_gmm_concept.png}
+\caption{Generalized Maxwell model with five branches. Left: storage and loss modulus; dotted curves show each
+branch's loss contribution. Right: loss factor.}
+\label{fig:gmmconcept}
+\end{figure}
+
+\subsection{Dynamic mechanical analysis}
+DMA measures $E'$ and $E''$ (or $G'$, $G''$) by applying a small sinusoidal strain at a few frequencies (typically
+0.1--100\,Hz) while sweeping the temperature. Because the frequency window is narrow, data at acoustic frequencies
+(20\,Hz--20\,kHz) is obtained by time--temperature superposition.
+
+\subsection{Time--temperature superposition}
+For thermorheologically simple materials, a change in temperature is equivalent to a shift along the log-frequency
+axis: $\Estar(f,T) = \Estar(f\,a_T, T_\text{ref})$, with shift factor $a_T$ and reduced frequency $f_r = f a_T$.
+Isotherms measured at different temperatures are shifted horizontally to build a single \emph{master curve} at
+$T_\text{ref}$. Above the glass transition, $a_T$ follows the Williams--Landel--Ferry (WLF) equation~\cite{wlf1955}:
+\begin{equation}
+  \log_{10} a_T = -\frac{C_1 (T - T_\text{ref})}{C_2 + T - T_\text{ref}},
+  \label{eq:wlf}
+\end{equation}
+with ``universal'' values $C_1=17.44$, $C_2=51.6$\,K when $T_\text{ref}=T_g$. Far below $T_g$ the shift is better
+described by an Arrhenius law,
+\begin{equation}
+  \log_{10} a_T = \frac{E_a}{\ln(10)\,R}\left(\frac1T-\frac1{T_\text{ref}}\right),
+  \label{eq:arrhenius}
+\end{equation}
+with activation energy $E_a$. \Cref{fig:wlfconcept} shows the practical consequence. Heating a polymer moves its
+damping peak to higher frequency, so a material tuned for 25\,\si{\celsius} may perform poorly at 44\,\si{\celsius}.
+This is why the design here is made \emph{robust} over the operating band.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{10_wlf_concept.png}
+\caption{Effect of temperature through the WLF shift on the material of \cref{fig:gmmconcept}.}
+\label{fig:wlfconcept}
+\end{figure}
+
+% ===================================================================================================
+\section{Acoustics of absorbing layers}
+\label{sec:acoustics}
+
+\subsection{Impedance and absorption}
+For a plane wave at normal incidence on a surface with specific acoustic impedance $Z_s = p/v_n$ (pressure over
+normal particle velocity), the pressure reflection coefficient and absorption coefficient are~\cite{kinsler2000,cox2016}
+\begin{equation}
+  R = \frac{Z_s - Z_0}{Z_s + Z_0}, \qquad \alpha = 1 - |R|^2,
+  \label{eq:alpha}
+\end{equation}
+where $Z_0=\rho_0c_0\approx\SI{413}{Pa.s/m}$ is the characteristic impedance of air. Total absorption requires
+$Z_s=Z_0$. This \emph{impedance-matching} condition is the key to the main physical result of this report.
+
+\subsection{The impedance tube (ISO 10534-2)}
+In the two-microphone transfer-function method~\cite{iso10534}, a sample is mounted against a rigid termination at
+the end of a tube. A loudspeaker excites plane waves, and two microphones measure the transfer function $H_{12}$ from
+which $R$, $Z_s$ and $\alpha$ follow. Plane-wave propagation limits the upper frequency to
+$f_u < 0.58\,c_0/d_\text{tube}$, so a full audio-band characterisation uses two tubes. \Cref{fig:tube} shows the set-up. The preceding work simulated it
+in COMSOL~\cite{sriraj2026}. Here the same configuration is modelled analytically (\cref{ch:physics}).
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\small]
+\fill[gray!15] (0,0) rectangle (11,1.6);
+\draw[thick] (0,0) -- (11,0); \draw[thick] (0,1.6) -- (11,1.6);
+\draw[thick, fill=gray!50] (-0.6,-0.2) rectangle (0,1.8); \node[rotate=90] at (-0.3,0.8) {\footnotesize loudspeaker};
+\fill[orange!40] (9.6,0) rectangle (10.6,1.6); \draw[thick] (9.6,0) rectangle (10.6,1.6);
+\node[rotate=90, font=\footnotesize] at (10.1,0.8) {sample, $d$};
+\fill[black!70] (10.6,-0.2) rectangle (11.0,1.8); \node[rotate=90, white, font=\footnotesize] at (10.8,0.8) {rigid};
+\foreach \x/\l in {5.2/1, 6.6/2} { \draw[fill=blue!40] (\x,1.6) -- (\x-0.15,2.1) -- (\x+0.15,2.1) -- cycle; \node[above] at (\x,2.1) {mic \l}; }
+\draw[<->] (5.2,2.75) -- node[above]{$s$} (6.6,2.75);
+\foreach \x in {1.0,1.6,2.2} \draw[blue!60, thick] (\x,0.25) .. controls (\x+0.25,0.8) .. (\x,1.35);
+\draw[-{Stealth}, thick, blue!70] (2.6,0.8) -- (4.4,0.8) node[midway, below, font=\footnotesize]{incident $p_i$};
+\draw[-{Stealth}, thick, red!70] (8.8,0.45) -- (7.0,0.45) node[midway, below, font=\footnotesize]{reflected $R\,p_i$};
+\draw[<->] (6.6,-0.35) -- node[below, font=\footnotesize]{$l_2$} (9.6,-0.35);
+\node[align=center, font=\footnotesize] at (5.9,-1.15) {$H_{12}=p_2/p_1 \ \Rightarrow\ R \ \Rightarrow\ \alpha = 1-|R|^2,\quad Z_s = Z_0\frac{1+R}{1-R}$};
+\end{tikzpicture}
+\caption{Impedance tube (ISO 10534-2, two-microphone method): plane waves from the loudspeaker are partly reflected by
+the sample on a rigid termination; the transfer function between two microphones gives $R$, $\alpha$ and $Z_s$.}
+\label{fig:tube}
+\end{figure}
+
+\subsection{A homogeneous layer on a rigid backing}
+A layer of thickness $d$ with characteristic impedance $Z_c$ and complex wavenumber $k$ in front of a rigid wall has
+surface impedance (transfer-matrix result, $e^{+i\omega t}$ convention)~\cite{allard2009}
+\begin{equation}
+  Z_s = -i\, Z_c \cot(kd).
+  \label{eq:zs}
+\end{equation}
+For a viscoelastic solid supporting longitudinal waves,
+\begin{equation}
+  Z_c = \sqrt{\rho\, \Estar}, \qquad k = \omega\sqrt{\rho/\Estar}.
+  \label{eq:zc_visco}
+\end{equation}
+Two limits are instructive. A lossless layer has real $Z_c$ and real $k$, so $Z_s$ is purely imaginary and $\alpha=0$:
+without dissipation nothing is absorbed. A thick, lossy layer behaves as a semi-infinite medium, $Z_s\to Z_c$, and
+$\alpha\to1-|(Z_c-Z_0)/(Z_c+Z_0)|^2$, which is controlled entirely by how close $\sqrt{\rho\Estar}$ is to $Z_0$.
+
+\subsection{Porous absorbers}
+Fibrous and foam absorbers dissipate sound through viscous and thermal losses in the air inside their pores. The
+widely used empirical models of Delany and Bazley~\cite{delany1970} and Miki~\cite{miki1990} describe a rigid-frame
+porous layer by a single parameter, the air-flow resistivity $\sigma$. With $X=f/\sigma$,
+\begin{align}
+  Z_c &= Z_0\left[1 + 0.070X^{-0.632} - i\,0.107X^{-0.632}\right], \\
+  k &= \frac{\omega}{c_0}\left[1 + 0.109X^{-0.618} - i\,0.160X^{-0.618}\right],
+\end{align}
+which inserted in \cref{eq:zs} gives $\alpha(f)$. Because the material is mostly air, $Z_c$ is close to $Z_0$, which is
+why porous materials absorb so well.
+
+% ===================================================================================================
+\section{Noise metrics}
+\label{sec:noise}
+Noise is characterised by its band spectrum, usually in 1/3-octave bands. Human loudness perception is approximated by
+the A-weighting of IEC 61672~\cite{iec61672}:
+\begin{align}
+  R_A(f) &= \frac{12194^2 f^4}{(f^2+20.6^2)\sqrt{(f^2+107.7^2)(f^2+737.9^2)}\,(f^2+12194^2)},\\
+  A(f) &= 20\log_{10}R_A(f) + 2.00\ \text{dB}.
+\end{align}
+For a treatment with absorption $\alpha(f)$ exposed to a noise with normalised A-weighted energy distribution $w(f)$
+($\sum w=1$), two figures of merit are used in this work:
+\begin{equation}
+  \Aw = \sum_f w(f)\,\alpha(f), \qquad
+  \Delta L = -10\log_{10}\sum_f w(f)\,\bigl(1-\alpha(f)\bigr)\ \text{dB}.
+  \label{eq:aw}
+\end{equation}
+$\Aw$ is the fraction of incident A-weighted noise energy absorbed, and $\Delta L$ is the reduction in reflected
+A-weighted energy compared with a rigid wall. The single-number noise reduction coefficient (NRC, the mean of $\alpha$
+at 250, 500, 1000 and 2000\,Hz) ignores the noise spectrum, which is exactly what this work aims to account for.
+
+% ===================================================================================================
+\section{Machine learning for forward and inverse problems}
+\label{sec:ml}
+
+\subsection{Surrogate models}
+A surrogate replaces an expensive simulator $\alpha = \mathcal{F}(\thetav)$ by a cheap learned approximation
+$\hat{\mathcal{F}}_\phi$. Multi-layer perceptrons (MLPs) are universal approximators and the usual baseline. Physics-informed neural
+networks (PINNs)~\cite{raissi2019} embed the governing PDE in the loss, and neural operators such as the Fourier neural
+operator (FNO)~\cite{li2021fno} learn mappings between function spaces. The preceding work compared all three for the
+impedance-tube problem~\cite{sriraj2026}.
+
+\subsection{Why inverse problems are hard: non-uniqueness}
+The inverse map $\alpha\mapsto\thetav$ is generally one-to-many: different $\thetav$ give the same $\alpha$. A network
+trained with mean-squared error on $\thetav$ learns the \emph{conditional mean} $\mathbb{E}[\thetav\,|\,\alpha]$. When
+the valid solutions form several separate branches, this mean can lie between them and be no solution at
+all~\cite{bishop1994}. Three remedies are used in the literature and in this work:
+\begin{itemize}
+\item \textbf{Tandem networks}~\cite{liu2018tandem}: an inverse network $g_\psi$ is trained through a frozen forward
+  model, minimising $\|\mathcal{F}(g_\psi(\alpha))-\alpha\|^2$. It only needs to find \emph{some} valid solution, so
+  averaging between branches is penalised.
+\item \textbf{Generative models}: a conditional variational autoencoder (cVAE)~\cite{kingma2014vae,sohn2015cvae} or an
+  invertible network~\cite{ardizzone2019} learns the full distribution $p(\thetav\,|\,\alpha)$, so many candidate
+  designs can be sampled for one target.
+\item \textbf{Optimisation}: gradient descent on $\thetav$ through a differentiable forward model, usually started
+  from a learned initial guess.
+\end{itemize}
+In this work the forward model in the tandem and the optimiser is either a learned surrogate or the exact physics
+itself, made differentiable by implementing it in PyTorch~\cite{paszke2019}.
+
+\subsection{Variational autoencoders and posterior collapse}
+A cVAE has an encoder $q(z\,|\,\thetav,c)$, a decoder $p(\thetav\,|\,z,c)$ and a prior $p(z)=\mathcal{N}(0,I)$, with
+condition $c=(\alpha,T)$. It maximises the evidence lower bound
+$\mathbb{E}_q[\log p(\thetav|z,c)] - \mathrm{KL}(q(z|\thetav,c)\,\|\,p(z))$. When the decoder can predict $\thetav$ well
+from $c$ alone, the optimiser sets $q=p$ and the decoder ignores $z$: this is \emph{posterior collapse}~\cite{bowman2016},
+and all samples become identical. The \emph{free-bits} method~\cite{kingma2016iaf} prevents it by only penalising the KL
+of each latent dimension above a threshold $\lambda$, so that each dimension is ``allowed'' to carry $\lambda$ nats of
+information.
+
+\subsection{Acoustic metamaterials and data-driven acoustic design}
+Locally resonant and space-coiling metamaterials~\cite{ma2016metamaterials,cummer2016} achieve sub-wavelength absorption
+by structure rather than by material. Data-driven and inverse-design methods are increasingly used to design them.
+The appendix of the preceding work studies such a periodic viscoelastic resonator on a nylon membrane~\cite{sriraj2026}.
+The present work deliberately stays with homogeneous layers. This isolates the role of the \emph{material} and
+quantifies how far real materials are from what an ideal homogeneous layer needs.
+
+% ===================================================================================================
+\section{Preceding work: a forward surrogate}
+\label{sec:preceding}
+Sriraj~\cite{sriraj2026} asked whether a computationally cheap testing framework could predict the absorption of
+viscoelastic materials and reduce experimental iterations. Its main elements were:
+\begin{itemize}
+\item a COMSOL model of the ISO 10534-2 impedance tube, validated against published reflection coefficients;
+\item a 5-branch GMM parameterisation with ranges taken from PoLyInfo DMA data (branch moduli $10^3$--$10^9$\,Pa,
+  density 900--2200\,kg/m$^3$, thickness 30--80\,mm, relaxation times $10^{-5.5}$--$10^{-1.5}$\,s), sampled with LHS;
+\item 1000 COMSOL simulations, used to train an MLP and an FNO that map the DMA curves, density and thickness to
+  the absorption spectrum;
+\item PINN formulations (hard, impedance and energy forms) that had convergence difficulties.
+\end{itemize}
+Its conclusions were that FNOs capture peaks better but overfit, MLPs scale more smoothly with data, both smooth sharp
+resonances, and hybrid physics--data approaches are the natural next step. The present work keeps the GMM
+parameterisation and the impedance-tube configuration. It changes three things: it replaces COMSOL by an analytical
+differentiable model (allowing $50\times$ more data and gradient-based design), it adds temperature, and it inverts
+the problem.

@@ -1,0 +1,139 @@
+\chapter{Model IV: Physics Refinement and Robust Design}
+\label{ch:refine}
+
+The networks of \cref{ch:tandem,ch:cvae} are \emph{amortised}: after training, they propose a design for any target
+in milliseconds, but each proposal carries some error. The last stage polishes the proposals by gradient descent
+through the exact physics. This stage also makes the design robust over the operating temperature band.
+
+\Cref{fig:flow_refine} shows the flowchart of this chapter.
+
+\chapterflow{\begin{tikzpicture}[flow]
+\node[fin=2.4cm] (a) {Starts: AI proposals\\+ 16 random\\designs};
+\node[fstep=2.2cm, right=of a] (b) {Map to logit\\space (bounded)};
+\node[fstep=2.2cm, right=of b] (c) {Exact physics\\at 5 temperatures};
+\node[fml=2.2cm, right=of c] (d) {Robust loss\\(log-sum-exp)\\+ Adam step};
+\node[fdec=1.9cm, right=of d] (e) {300 steps\\done?};
+\node[fout=2.2cm, right=of e] (f) {Lowest worst-case\\error $\to$ ideal\\design};
+\draw[farr] (a)--(b); \draw[farr] (b)--(c); \draw[farr] (c)--(d); \draw[farr] (d)--(e); \draw[farr] (e)--node[flab,above]{yes}(f);
+\draw[farr] (e.south) -- ++(0,-0.5) node[flab,right]{no} -| (c.south);
+\end{tikzpicture}}{Flowchart of \cref{ch:refine}: robust physics refinement of the AI and random starting designs.}{fig:flow_refine}
+
+\section{Refinement in logit space}
+Optimising $\thetav$ directly could leave the physically valid bounds. The refinement therefore optimises unbounded
+logits $\bm{z}$ with
+\begin{equation}
+  \thetav(\bm z) = \thetav_\text{lo} + \sigma(\bm z)\odot(\thetav_\text{hi}-\thetav_\text{lo}),
+\end{equation}
+initialised at $\bm z_0=\operatorname{logit}(\hat\thetav_\text{norm})$ from a network proposal. Any $\bm z$ maps to a
+valid material. A thickness limit (here 80\,mm) is enforced by lowering $\theta_\text{hi}$ for $d$.
+
+\section{Robust objective over temperature}
+A design must work at every temperature in the band $\mathcal{T}=\{21, 26.75, 32.5, 38.25, 44\}$\,\si{\celsius}. With
+noise weights $w(f)$ (\cref{eq:aw}), the per-temperature error is
+\begin{equation}
+  e_T(\thetav)=\sum_f w(f)\bigl(\mathcal{F}(\thetav,T)(f)-\alpha_t(f)\bigr)^2 .
+\end{equation}
+The worst case $\max_T e_T$ is not
+differentiable everywhere, so it is replaced by the smooth maximum (log-sum-exp)
+\begin{equation}
+  \mathcal{L}_\text{robust}(\thetav) = \frac{1}{s}\log\sum_{T\in\mathcal{T}} \exp\bigl(s\,e_T(\thetav)\bigr),\qquad s=50,
+  \label{eq:robust}
+\end{equation}
+which approaches $\max_T e_T$ for large $s$ and spreads the gradient over the near-worst temperatures. It is
+minimised with Adam~\cite{kingma2015adam} (learning rate 0.05, 300 steps).
+
+\begin{figure}[ht]
+\centering
+\begin{adjustbox}{max width=\linewidth}
+\begin{tikzpicture}[font=\small,
+  b/.style={draw, rounded corners, align=center, fill=#1!12, minimum height=1.2cm, text width=2.8cm},
+  arr/.style={-{Stealth[length=2mm]}, thick}]
+\node[b=orange] (p) at (0,0) {start $\thetav_0$\\(AI proposal or\\random)};
+\node[b=gray] (z) at (3.8,0) {logits\\$\bm z=\operatorname{logit}(\thetav_\text{norm})$};
+\node[b=blue, text width=3.4cm] (th) at (7.9,0) {$\thetav=\thetav_\text{lo}+\sigma(\bm z)\odot\Delta\thetav$\\(always valid)};
+\node[b=blue] (F) at (12.2,0) {exact physics\\$\mathcal F(\thetav,T)$,\\$T=21\dots44$\,\si{\celsius}};
+\node[b=orange] (L) at (12.2,-2.4) {robust loss\\soft-max over $T$};
+\node[b=gray] (g) at (7.9,-2.4) {Adam step on $\bm z$\\(autodiff)};
+\node[b=green] (o) at (16.0,-2.4) {after 300 steps:\\refined design};
+\draw[arr] (p) -- (z); \draw[arr] (z) -- (th); \draw[arr] (th) -- (F); \draw[arr] (F) -- (L); \draw[arr] (L) -- (g); \draw[arr] (g) -| (z);
+\draw[arr] (L) -- (o);
+\end{tikzpicture}
+\end{adjustbox}
+\caption{Physics refinement loop. The design is optimised in logit space through the exact physics, evaluated at all
+operating temperatures.}
+\label{fig:refineloop}
+\end{figure}
+
+\section{The complete design procedure}
+\begin{algorithm}[ht]
+\caption{Robust inverse design for a noise spectrum}
+\KwIn{noise band spectrum; operating band $\mathcal{T}$; trained $g_\text{direct}, g_\text{tandem}, g_\text{tandem-sur}$, cVAE}
+$w \leftarrow$ A-weighted energy weights on the grid; $\alpha_t\leftarrow$ target from $w$ (\cref{sec:targets})\;
+candidates $\leftarrow \{g_\text{direct}(\alpha_t), g_\text{tandem}(\alpha_t), g_\text{tandem-sur}(\alpha_t)\}\ \cup$ 64 cVAE samples\;
+score every candidate with the exact physics over $\mathcal{T}$ (worst-case weighted RMSE)\;
+refine the best 8 candidates with \cref{eq:robust} \tcp*{AI-started refinement}
+refine 16 uniformly random starts with \cref{eq:robust} \tcp*{physics-only multi-start}
+\KwOut{best feasible design (thickness $\le d_\text{max}$) by worst-case error; its $\Aw$ over $\mathcal{T}$}
+\end{algorithm}
+
+The physics-only multi-start was added after the fine-tuning study (\cref{sec:branches}) showed that, for a single
+design target, random starts refined long enough can match or beat the AI proposals. Keeping both and reporting
+which wins makes the contribution of the networks measurable rather than assumed.
+
+\section{Fine-tuning study: number of refinement steps}
+Starting from the tandem proposals for 300 held-out targets (each at its own temperature), the error falls quickly
+with the number of steps and saturates after about 200 (\cref{tab:refine,fig:refine}). Already 25 steps halve the
+median error. The mean saturates near 0.020 because a minority of targets remain hard: their sharp resonance
+structure lies in a basin the local optimiser cannot leave.
+
+\begin{table}[ht]
+\centering\small
+\caption{Physics refinement of tandem proposals: steps vs re-simulation RMSE (300 targets).}
+\label{tab:refine}
+\begin{adjustbox}{max width=\linewidth}\input{generated/tab_refine}\end{adjustbox}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.6\textwidth]{08_refine.png}
+\caption{Re-simulation error vs number of physics-refinement steps.}
+\label{fig:refine}
+\end{figure}
+
+On the full evaluation set (\cref{tab:inverse}), tandem proposals followed by 300 refinement steps give a median
+re-simulation RMSE of \res{inv.vtwo.tandemphysicsplusrefine.med} and reproduce
+\res{inv.vtwo.tandemphysicsplusrefine.frac} of the targets to better than 0.05, the best of all methods by a wide
+margin.
+
+\section{Fine-tuning study: number of Maxwell branches}
+\label{sec:branches}
+The number of Maxwell branches $n$ sets both how well real materials can be represented and how flexible the design
+space is. Two experiments probe it (\cref{tab:branches,fig:branches}):
+\begin{enumerate}
+\item \textbf{Representing real data.} Fitting the digitised ISD~113 master curve (equal weights on $\log G'$ and
+  $\log G''$) gives $R^2=0.976/0.979$ with 3 branches and 0.996/0.997 with 5. Eight branches add almost nothing.
+  The broad, flat loss spectrum of NREL-B is the exception (\cref{ch:data}); it needs 8--10 branches.
+\item \textbf{Design capacity.} For the engine-noise target, 16 random starts were optimised with
+  \cref{eq:robust} for $n=3,5,8$. Five branches reach the highest worst-case $\Aw$ (0.743). Three are clearly more
+  restrictive (0.672), and eight do not help within the same optimisation budget, because the larger space is harder
+  to search.
+\end{enumerate}
+Five branches, the choice made in the preceding work, are therefore confirmed as a good compromise for this problem.
+
+\begin{table}[ht]
+\centering\small
+\caption{Number of Maxwell branches: fit of real data and design capacity.}
+\label{tab:branches}
+\begin{adjustbox}{max width=\linewidth}\input{generated/tab_branches}\end{adjustbox}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.85\textwidth]{08_branches.png}
+\caption{Effect of the number of Maxwell branches.}
+\label{fig:branches}
+\end{figure}
+
+This experiment also gave an important side result. The physics-only multi-start reached $\Aw=0.743$ for engine noise,
+higher than the v1 pipeline's AI-started design (0.688). The design procedure was therefore extended with random
+starts, as described above.

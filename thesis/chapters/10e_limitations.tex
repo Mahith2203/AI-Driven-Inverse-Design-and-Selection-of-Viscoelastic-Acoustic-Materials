@@ -1,0 +1,145 @@
+\chapter{Failures Faced and Limitations}
+\label{ch:limitations}
+
+Most of the final design choices in this report were responses to things that went wrong first. This chapter records
+those failures: what was observed, what caused it and how it was fixed. It then lists the limitations that remain in
+the final framework. \Cref{fig:flow_limitations} shows the loop that was followed every time a result looked wrong.
+
+\chapterflow{\begin{tikzpicture}[flow]
+\node[fstep=2.3cm] (a) {Run a pipeline\\step};
+\node[fdec=2.0cm, right=of a] (b) {plausible vs\\physics, data,\\baselines?};
+\node[fout=2.3cm, right=of b] (c) {Keep result;\\record remaining\\limitation};
+\node[fbad=2.3cm, below=0.9cm of b] (d) {Diagnose root\\cause (data, loss,\\physics, metric)};
+\node[fml=2.3cm, left=of d] (e) {Fix and re-run;\\keep old result\\as baseline};
+\node[fin=2.3cm, right=of d] (g) {Cannot fix:\\exclude / flag,\\report honestly};
+\draw[farr] (a)--(b); \draw[farr] (b)--node[flab,above]{yes}(c); \draw[farr] (b)--node[flab,right]{no}(d);
+\draw[farr] (d)--(e); \draw[farr] (e)--(a); \draw[farr] (d)--(g); \draw[farr] (g)--(c);
+\end{tikzpicture}}{Flowchart of \cref{ch:limitations}: the check--diagnose--fix loop applied at every step of the project.}{fig:flow_limitations}
+
+\section{Failures faced and how they were resolved}
+\Cref{tab:fail_data,tab:fail_learning} list the failures in the order of the pipeline.
+
+\begin{table}[ht]
+\centering\footnotesize
+\caption{Failures in data, physics and dataset generation.}
+\label{tab:fail_data}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{@{}p{2.4cm}p{3.6cm}p{3.4cm}p{3.4cm}@{}}
+\toprule
+Failure & Symptom & Cause & Resolution (and what remains)\\
+\midrule
+Data access & Most material databases and datasheets could not be downloaded & sandbox network limited to code
+  repositories; paywalls & open repositories (pyvisco, ESC-50, R TTS) plus files supplied by hand; library stays small\\
+Mixed NREL files & $E'\approx5.7$\,GPa (raw) vs 0.13\,GPa (master curve) at the same $T$, $f$ & files are from
+  different samples & split into NREL-A and NREL-B\\
+ISD 113 datasheet & no Prony model fits both $G'$ and $\eta$; $\eta$ peak 1.5--1.8 vs printed 1.1 & printed curves violate
+  Kramers--Kronig & damping-weighted fit; up to 50\% error in $G'$ at 80--300\,Hz remains\\
+NREL-B loss spectrum & 5-branch fit of $E''$: $R^2=0.14$ & loss spectrum broader than 5 branches can describe & kept and
+  flagged; 10 branches reach 0.86\\
+PC/ABS shift & WLF gives negative denominator at 21--44\,\si{\celsius} & WLF is invalid 90\,K below $T_g$ & Arrhenius
+  shift from the paper\\
+Cotton panel & Miki fit $R^2=-0.41$; fitted thickness at its 150\,mm bound & resonant / non-rigid frame, outside the
+  Miki model & excluded from the library\\
+Unknown panel thickness & thickness not in the data files & --- & fitted together with $\sigma$; flagged\\
+Imbalanced data & 78\% of uniform samples never absorb $>0.1$; pilot surrogate $R^2\approx-0.06$ & most of the design
+  space is stiff and reflecting & importance balancing by peak $\alpha$ (\cref{ch:dataset})\\
+Grid exploitation & optimiser found designs whose narrow resonances fell exactly on grid points (\cref{fig:gridexploit}) &
+  absorption evaluated only at 64 points & $3\times$ band averaging; triples physics cost\\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.9\textwidth]{14_grid_exploitation.png}
+\caption{Example of grid exploitation, recreated for this chapter. A nearly lossless layer ($|\Estar|=5$\,MPa,
+$\eta=0.002$) has razor-thin thickness resonances. Choosing the thickness to maximise absorption \emph{at the grid
+points} gives a mean $\alpha$ of \res{val.fail.grid.agrid}, four times the true band-average of
+\res{val.fail.grid.adense}. Band averaging (blue) brings the estimate down to \res{val.fail.grid.aband} and removes
+the incentive.}
+\label{fig:gridexploit}
+\end{figure}
+
+\begin{table}[ht]
+\centering\footnotesize
+\caption{Failures in learning, design and reporting.}
+\label{tab:fail_learning}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{@{}p{2.4cm}p{3.6cm}p{3.4cm}p{3.4cm}@{}}
+\toprule
+Failure & Symptom & Cause & Resolution (and what remains)\\
+\midrule
+Surrogate collapse & sigmoid + MSE predicts an almost constant spectrum ($R^2<0$) & vanishing gradient when
+  $\alpha\approx0$ & logits + BCE loss (\cref{ch:forward})\\
+Slow training & epochs became dramatically slower & denormal floating-point numbers & flush denormals to zero\\
+Direct inverse & worse than predicting the mean curve (median 0.067 vs 0.059) & one-to-many map; regression averages
+  valid answers & tandem and cVAE; kept as baseline (\cref{ch:tandem})\\
+Tandem through physics & validation spike in epoch 2; stopped at epoch 19 & stiff, resonant loss landscape &
+  early stopping restores best weights; weaker than surrogate tandem in-distribution\\
+cVAE posterior collapse & 32 samples nearly identical (diversity 0.01) & decoder ignores the latent code & free bits;
+  diversity \res{inv.vtwo.cvaebestofK.div}\\
+Tuning gains not transferred & wider networks better in the study but $R^2=\res{fwd.vtwo.r2}$ for both v1 and v2 &
+  study used a reduced budget & reported as is; confirm tuning at full scale\\
+AI vs random starts & physics-only random starts reached $\Aw=0.743$, beating the AI start & smooth noise targets are
+  out of distribution for the networks & random starts added to the design step; AI mainly saves optimisation work\\
+Out-of-distribution targets & raw network proposals reach worst-case $\Aw\le0.46$ & training curves are resonant,
+  targets are smooth & physics refinement (0.67--0.72)\\
+Over-stated claims in drafts & e.g.\ ``no network overfits'', ``60\% below $10^{-2}$'' & text written before checking
+  figures & every claim checked against figures; numbers now generated from results files\\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\paragraph{Three lessons.} First, almost every failure was found by a \emph{physics or baseline check}, not by the
+training loss: the direct network's loss looked reasonable until it was compared with the mean curve, and the grid
+exploitation was only visible on a dense frequency grid. Second, the largest gains came from fixing the data, the loss
+and the evaluation, not from changing the architecture (\cref{sec:fine_tuning_lessons}). Third, writing numbers into
+the report automatically from the results files removed a whole class of reporting errors.
+
+\section{Limitations of the final framework}
+\label{sec:limitations}
+\subsection*{Physics}
+\begin{itemize}
+\item \textbf{One-dimensional, normal-incidence model.} Plane waves in a homogeneous layer, with no lateral
+  constraint, no shear or Biot coupling and no frame resonance. Absorption in rooms (diffuse incidence) differs from
+  normal incidence.
+\item \textbf{No solid-layer validation.} The acoustic model was validated on porous materials only, because no open
+  impedance-tube data for a homogeneous viscoelastic layer was found.
+\item \textbf{Porous model accuracy.} The Miki model follows the measured trend ($r\ge\res{val.porous.pearson.min}$),
+  but its error is two to three times the measurement scatter (\cref{ch:validation}). Rankings among close porous
+  materials (for example wool vs mixed) are therefore uncertain.
+\end{itemize}
+\subsection*{Data}
+\begin{itemize}
+\item \textbf{Small, partly assumed library.} Eight evaluable materials. Densities for three are typical values,
+  the ISD~113 curves come from a digitised, internally inconsistent datasheet, and the textile panels' thickness is
+  fitted. All assumptions are flagged in the outputs.
+\item \textbf{Uncalibrated noise.} ESC-50 spectra give spectral shape, not level. Real projects should use calibrated
+  1/3-octave measurements at the site.
+\item \textbf{Five Maxwell branches.} Sufficient for the synthetic design space and most materials, but not for very
+  broad loss spectra such as NREL-B.
+\end{itemize}
+\subsection*{Learning and design}
+\begin{itemize}
+\item \textbf{Surrogate accuracy.} $R^2=\res{fwd.vtwo.r2}$ and MSE \res{val.fwd.mse} are below published surrogates for
+  smoother problems (\cref{sec:literature}); sharp resonances are smoothed. Final designs never rely on the surrogate
+  alone: they are always checked with the exact physics.
+\item \textbf{Strict accuracy.} Even after refinement, \res{val.inv.refine.below01}\% of held-out targets are
+  reproduced to MSE $<10^{-4}$, against 99.6\% in a narrower metamaterial problem~\cite{zhang2023acta}.
+\item \textbf{Limited benefit of AI for single designs.} For one smooth target, random-start refinement is as good as
+  AI-started refinement. The networks pay off when many designs are needed or when time is limited.
+\item \textbf{Design-space bounds.} The ideal designs sit on several lower bounds, so the optimum of the idealised
+  model lies outside the sampled space (even softer). The bounds encode practicality; any change should consider
+  manufacturability.
+\item \textbf{Single runs.} Study results come from single runs, with an estimated run-to-run spread of about
+  $\pm0.03$ in $R^2$. Small differences between configurations should not be over-interpreted.
+\end{itemize}
+\subsection*{Selection}
+\begin{itemize}
+\item \textbf{Acoustic performance only.} Cost, fire rating, durability, moisture and mounting are not part of the
+  ranking; only thickness and surface-mass limits are.
+\item \textbf{No experimental confirmation of the recommendation.} The recommended polyester and wool panels are
+  ranked from measured data, but the predicted performance at the recommended thicknesses has not been measured.
+\end{itemize}

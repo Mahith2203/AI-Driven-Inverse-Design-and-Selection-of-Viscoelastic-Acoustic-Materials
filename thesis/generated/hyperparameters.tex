@@ -1,0 +1,16 @@
+\begin{tabular}{@{}p{3.4cm}p{10.6cm}@{}}
+\toprule
+Item & Setting\\
+\midrule
+Frequency grid & 64 log-spaced, 50--10000 Hz, band-average $\times$3\\
+Operating band & 21--44 \si{\celsius}, 5 temperatures\\
+Dataset & 40,000/5,000/5,000 (train/val/test), oversample 12\\
+Forward surrogate & MLP 512 $\times$ 512 $\times$ 512 $\times$ 512, SILU, loss BCE+MSE, AdamW lr 0.002, batch 512, max 200 epochs, patience 25\\
+Inverse nets & MLP 512 $\times$ 512 $\times$ 256 $\times$ 256, SiLU, sigmoid output, AdamW lr 0.001, max 80 epochs, $\lambda$ = 0.02\\
+cVAE & latent 8, enc./dec. 256 $\times$ 256, condition net 256 $\times$ 128, $\beta$ = 1.0, free bits 0.5, physics weight 0.5\\
+Physics refinement & Adam lr 0.05, 300 steps, top 8 AI + 16 random starts, soft-max over temperatures (scale 50)\\
+Design & 64 cVAE samples; target $\alpha$ 0.05--0.95, $\gamma$ = 0.5; A-weighting\\
+Constraints & thickness $\le$ 80 mm, surface mass $\le$ 150.0 kg/m$^2$\\
+Optimiser details & ReduceLROnPlateau (factor 0.5), gradient clipping 5, weight decay $10^{-5}$, seed 42\\
+\bottomrule
+\end{tabular}

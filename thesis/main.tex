@@ -1,0 +1,133 @@
+% =====================================================================================
+%  B.Tech Project Thesis
+%  AI-Driven Inverse Design and Selection of Viscoelastic Acoustic Materials
+%  Build:  latexmk -pdf main.tex      (or: pdflatex, bibtex, pdflatex, pdflatex)
+% =====================================================================================
+\documentclass[12pt,a4paper,oneside]{report}
+
+% ---------- EDIT THESE ----------------------------------------------------------------
+\newcommand{\thesistitle}{AI-Driven Inverse Design and Selection of Viscoelastic Acoustic Materials}
+\newcommand{\authorname}{Mahith Chintala}
+\newcommand{\rollno}{MM23B004}
+\newcommand{\degree}{Bachelor of Technology}
+\newcommand{\department}{Department of Metallurgical and Materials Engineering}
+\newcommand{\institute}{Indian Institute of Technology Madras}
+\newcommand{\guide}{Prof.\ Tiju Thomas}
+\newcommand{\submissiondate}{4 November 2026}
+% --------------------------------------------------------------------------------------
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage[a4paper,left=1.4in,right=1in,top=1in,bottom=1in]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+\usepackage{amsmath,amssymb,bm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs,multirow,longtable,array}
+\usepackage[per-mode=symbol]{siunitx}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage[ruled,vlined,linesnumbered]{algorithm2e}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc,backgrounds,decorations.pathmorphing}
+\usepackage{fancyhdr}
+\setlength{\headheight}{14.5pt}
+\usepackage{adjustbox}
+\usepackage[nottoc]{tocbibind}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\usepackage[capitalise,noabbrev]{cleveref}
+
+\captionsetup{font=small,labelfont=bf}
+\setlist{itemsep=2pt,topsep=4pt}
+\sisetup{range-phrase=--}
+\definecolor{codebg}{RGB}{246,246,246}
+\lstset{basicstyle=\ttfamily\footnotesize,backgroundcolor=\color{codebg},frame=single,rulecolor=\color{gray!40},
+        breaklines=true,columns=fullflexible,keepspaces=true}
+\graphicspath{{figures/}{../results/figures/}}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[R]{\small\nouppercase{\leftmark}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\thepage}\renewcommand{\headrulewidth}{0pt}}
+
+% notation
+\newcommand{\Estar}{E^{*}}
+\newcommand{\Aw}{A_{w}}
+\newcommand{\thetav}{\bm{\theta}}
+\newcommand{\alphav}{\bm{\alpha}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\figref}[1]{\cref{#1}}
+% results exported from results/ by scripts/11_export_thesis_numbers.py
+\newcommand{\res}[1]{\ifcsname res@#1\endcsname\csname res@#1\endcsname\else\textbf{??#1}\fi}
+\input{generated/numbers}
+\input{generated/validation_numbers}
+
+% ---------- flowchart styles (chapter flowcharts) ---------------------------------------------
+\definecolor{fcin}{HTML}{EEF0F3}\definecolor{fcstep}{HTML}{E3ECF7}\definecolor{fcml}{HTML}{FBEBDD}
+\definecolor{fcout}{HTML}{E2F1E8}\definecolor{fcdec}{HTML}{FFF6DB}\definecolor{fcbad}{HTML}{F9E1DF}
+\definecolor{fcline}{HTML}{6B7280}
+\tikzset{
+  flow/.style={font=\small, node distance=0.55cm and 0.45cm, >={Stealth[length=2mm]}},
+  fbase/.style={draw=fcline, rounded corners=3pt, align=center, minimum height=1.0cm, text width=#1, inner sep=3pt},
+  fbase/.default=2.5cm,
+  fin/.style={fbase=#1, fill=fcin}, fin/.default=2.5cm,
+  fstep/.style={fbase=#1, fill=fcstep}, fstep/.default=2.5cm,
+  fml/.style={fbase=#1, fill=fcml}, fml/.default=2.5cm,
+  fout/.style={fbase=#1, fill=fcout}, fout/.default=2.5cm,
+  fbad/.style={fbase=#1, fill=fcbad}, fbad/.default=2.5cm,
+  fdec/.style={draw=fcline, diamond, aspect=2.2, fill=fcdec, align=center, inner sep=1pt, text width=#1, font=\footnotesize},
+  fdec/.default=1.9cm,
+  farr/.style={->, draw=fcline, thick},
+  flab/.style={font=\scriptsize, text=fcline, fill=white, inner sep=1pt},
+}
+% \chapterflow{body}{caption}{label} -- flowchart at the start of a chapter
+\newcommand{\chapterflow}[3]{%
+\begin{figure}[ht]\centering\begin{adjustbox}{max width=\linewidth}#1\end{adjustbox}
+\caption{#2}\label{#3}\end{figure}}
+
+\begin{document}
+
+% ===================================================================== FRONT MATTER
+\pagenumbering{Alph}
+\input{chapters/00_frontmatter}
+
+\tableofcontents
+\listoffigures
+\listoftables
+\input{chapters/00_abbreviations}
+
+% ===================================================================== MAIN TEXT
+\cleardoublepage
+\pagenumbering{arabic}
+\input{chapters/01_introduction}
+\input{chapters/02_background}
+\input{chapters/03_data}
+\input{chapters/04_physics}
+\input{chapters/05_dataset}
+\input{chapters/06_forward}
+\input{chapters/07_tandem}
+\input{chapters/08_cvae}
+\input{chapters/09_refinement}
+\input{chapters/10_selection}
+\input{chapters/10c_outputs}
+\input{chapters/10d_validation}
+\input{chapters/10e_limitations}
+\input{chapters/11_discussion}
+\input{chapters/12_conclusion}
+
+% ===================================================================== BACK MATTER
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+
+\appendix
+\input{chapters/A_appendix}
+
+\end{document}

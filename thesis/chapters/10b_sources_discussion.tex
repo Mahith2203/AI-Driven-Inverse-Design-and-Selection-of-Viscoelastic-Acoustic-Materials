@@ -1,0 +1,22 @@
+Several observations follow from \cref{tab:sources_design}.
+\begin{itemize}
+\item \textbf{Raw network proposals are only a starting point for these targets.} The design targets are built from
+  noise spectra. They are smooth, broad curves of a kind that rarely occurs in the synthetic training set, where
+  absorption is dominated by thickness resonances. They are therefore \emph{out of distribution} for the networks.
+  Among the raw proposals, the tandem trained through the exact physics is clearly best (worst-case $\Aw$ 0.32--0.46),
+  ahead of the surrogate-trained tandem (0.14--0.36) and the best cVAE sample (0.04--0.18). This is the opposite
+  ranking to the in-distribution test (\cref{tab:inverse}), where the surrogate-trained tandem was best. Training
+  against the exact physics appears to generalise better to unusual targets.
+\item \textbf{Refinement through the exact physics is decisive.} It raises the best worst-case $\Aw$ from at most 0.46 to 0.67--0.72 for every source.
+\item \textbf{AI-started and randomly started refinement end at almost the same quality} (differences $\le0.02$ in
+  $\Aw$). The design is selected by the lowest worst-case error to the target, not the highest $\Aw$. Random starts
+  were selected for three sources and an AI start for the car horn. For a single, smooth target, 16 random starts
+  with 300 refinement steps are enough; the AI proposals reach the same quality with about half the optimisation work
+  (8 refined starts instead of 16), and they are the only practical route when
+  many designs are needed.
+\item \textbf{The robust designs avoid temperature sensitivity.} In all four designs the WLF constants converge to the
+  weakest temperature dependence allowed ($C_1\approx5$, at its lower bound, and $C_2\approx170$--200\,K, near its
+  upper bound). The relaxation times cluster at the fast end ($\tau\approx10^{-6}$\,s), so the material stays in
+  its soft, rubbery regime throughout the audio band at all operating temperatures. The worst-case objective has
+  ``learned'' that a material whose properties shift with temperature is a liability over a 23\,K band.
+\end{itemize}

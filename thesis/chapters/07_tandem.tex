@@ -1,0 +1,228 @@
+\chapter{Model II: Direct and Tandem Inverse Networks}
+\label{ch:tandem}
+
+\Cref{fig:flow_tandem} shows the flowchart of this chapter.
+
+\chapterflow{\begin{tikzpicture}[flow]
+\node[fin=2.2cm] (a) {Target $\alpha$, $T$};
+\node[fml=2.2cm, right=of a] (b) {Direct inverse\\$\alpha\mapsto\thetav$};
+\node[fstep=2.2cm, right=of b] (c) {Re-simulate with\\exact physics};
+\node[fdec=1.9cm, right=of c] (d) {beats mean\\curve?};
+\node[fbad=2.4cm, below=0.9cm of d] (x) {Non-uniqueness:\\regression averages\\valid answers};
+\node[fml=2.2cm, left=of x] (t) {Tandem: train\\through frozen\\surrogate / physics};
+\node[fml=2.2cm, left=of t] (ft) {Tune width,\\depth, $\lambda$};
+\node[fout=2.2cm, right=of d] (f) {Final inverse\\metrics, examples};
+\draw[farr] (a)--(b); \draw[farr] (b)--(c); \draw[farr] (c)--(d); \draw[farr] (d)--node[flab,right]{no}(x);
+\draw[farr] (x)--(t); \draw[farr] (t)--(ft); \draw[farr] (ft) -| (c); \draw[farr] (d)--node[flab,above]{yes}(f);
+\end{tikzpicture}}{Flowchart of \cref{ch:tandem}: why direct inversion fails and how tandem networks are trained and evaluated.}{fig:flow_tandem}
+
+\section{Evaluation metric for inverse models}
+Before comparing inverse models, a fair metric is needed. Because the inverse map is one-to-many, comparing the
+predicted $\hat\thetav$ with the $\thetav$ that generated a test curve is misleading: a model can propose a completely
+different but equally valid material. The metric used throughout is the \textbf{re-simulation error}. The proposed
+$\hat\thetav$ is passed through the \emph{exact} physics at the target's temperature, and the result is compared with
+the target:
+\begin{equation}
+  \text{RMSE}_\text{resim} = \sqrt{\frac1F\sum_f\bigl(\mathcal{F}(\hat\thetav,T)(f) - \alpha_t(f)\bigr)^2 } .
+\end{equation}
+It answers the practical question: \emph{if this material were built, would it absorb as required?} Results are
+reported as the median and mean over held-out targets and the share of targets reproduced with RMSE below 0.05. As a
+reference, predicting the mean training curve for every target, without any material information, gives a median
+RMSE of \res{inv.vtwo.baselinemeancurve.med}.
+
+\section{Architecture}
+Both the direct and the tandem inverse networks share the architecture in \cref{fig:arch_inv}. The input is the
+64-point absorption curve and the normalised temperature (65 inputs). The hidden layers use SiLU, and the output
+layer has 15 units with a \emph{sigmoid}, so the proposed $\hat\thetav_\text{norm}\in(0,1)^{15}$ always lies inside
+the physically valid design space of \cref{tab:space}. Every proposal is therefore a causal, dissipative material.
+
+\begin{figure}[ht]
+\centering
+\begin{adjustbox}{max width=\linewidth}
+\begin{tikzpicture}[font=\small,
+  blk/.style={draw, rounded corners, align=center, minimum height=1.2cm, fill=#1!15},
+  arr/.style={-{Stealth[length=2mm]}, thick}]
+\node[blk=gray, text width=1.7cm] (a) at (0,0) {target $\alpha_t(f)$\\$+\,T_\text{norm}$};
+\node[blk=orange, text width=2.4cm] (g) at (3.2,0) {Inverse net $g_\psi$\\{\footnotesize MLP, SiLU,\\sigmoid output}};
+\node[blk=green, text width=1.2cm] (th) at (6.0,0) {$\hat\thetav_\text{norm}$};
+\node[blk=blue, text width=2.9cm] (f) at (9.0,0) {Forward model\\{\footnotesize frozen surrogate $\hat{\mathcal F}$}\\{\footnotesize or exact physics $\mathcal F$}};
+\node[blk=gray, text width=1.1cm] (ah) at (11.9,0) {$\hat\alpha(f)$};
+\draw[arr] (a) -- (g); \draw[arr] (g) -- (th); \draw[arr] (th) -- (f); \draw[arr] (f) -- (ah);
+\draw[arr, dashed, red!70!black] (ah.south) -- ++(0,-0.9) -| (g.south);
+\node[text=red!70!black, font=\footnotesize] at (7.5,-1.95) {tandem: $\mathcal{L}=\|\hat\alpha-\alpha_t\|^2 + \lambda\|\hat\thetav-\thetav\|^2$, gradients update only $g_\psi$};
+\node[text=gray!60!black, font=\footnotesize] at (4.6,1.05) {direct net: $\mathcal{L}=\|\hat\thetav-\thetav\|^2$ only (no forward model)};
+\end{tikzpicture}
+\end{adjustbox}
+\caption{Inverse networks. The direct network is trained only on parameter error. The tandem network is trained
+through a frozen forward model (surrogate or exact physics), mainly on the reproduced absorption.}
+\label{fig:arch_inv}
+\end{figure}
+
+\begin{table}[ht]
+\centering\small
+\caption{Layer-by-layer summary of the tuned inverse network (v2), shared by the direct and both tandem models.}
+\label{tab:invlayers}
+\begin{tabular}{@{}llrr@{}}
+\toprule
+Layer & Operation & Output shape & Parameters\\
+\midrule
+Input & $[\alpha(f_1..f_{64}), T_\text{norm}]$ & 65 & --\\
+Hidden 1 & Linear + SiLU & 512 & 33\,792\\
+Hidden 2 & Linear + SiLU & 512 & 262\,656\\
+Hidden 3 & Linear + SiLU & 256 & 131\,328\\
+Hidden 4 & Linear + SiLU & 256 & 65\,792\\
+Output & Linear + sigmoid $\to\hat\thetav_\text{norm}$ & 15 & 3\,855\\
+\midrule
+Total & & & 497\,423\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Direct inverse network (baseline)}
+The direct network minimises $\mathcal{L}=\|g_\psi(\alpha,T)-\thetav_\text{norm}\|^2$. With MSE it converges to the
+conditional mean $\mathbb{E}[\thetav\,|\,\alpha,T]$. When several material families give the same curve (for example,
+a thin soft layer and a thick stiffer one with the same resonance frequency), the mean lies between them and is
+usually \emph{not} a solution.
+
+\section{Tandem networks}
+In a tandem network~\cite{liu2018tandem} the inverse net is trained through a frozen forward model:
+\begin{equation}
+  \mathcal{L}_\text{tandem} = \frac1F\bigl\|\mathcal{M}(g_\psi(\alpha,T),T) - \alpha\bigr\|^2
+  + \lambda\,\frac{1}{P}\bigl\|g_\psi(\alpha,T)-\thetav_\text{norm}\bigr\|^2 ,
+  \label{eq:tandem}
+\end{equation}
+where $\mathcal{M}$ is either the learned surrogate $\hat{\mathcal{F}}$ (\emph{tandem--surrogate}, as in the original
+method) or the exact differentiable physics $\mathcal{F}$ (\emph{tandem--physics}). The first term rewards
+\emph{any} $\thetav$ that reproduces the curve. The small second term ($\lambda\ll1$) keeps solutions near the region
+of design space covered by the training data, which stabilises training. Training through the exact physics is
+possible because the physics is implemented in PyTorch (\cref{ch:physics}). Each training step evaluates the
+absorption of 512 materials at $3\times64$ frequencies and back-propagates through the complex arithmetic, about
+5$\times$ slower per epoch than through the surrogate, but free of surrogate error.
+
+\begin{algorithm}[ht]
+\caption{Tandem training through the exact physics}
+\KwIn{training pairs $(\alpha_j, T_j, \thetav_j)$; physics $\mathcal{F}$; weight $\lambda$}
+initialise $g_\psi$\;
+\For{epoch $=1,\dots,E$}{
+  \For{mini-batch $\mathcal{B}$}{
+    $\hat\thetav_\text{norm} \leftarrow g_\psi(\alpha_\mathcal{B}, T_\mathcal{B})$ \tcp*{sigmoid keeps $\hat\thetav$ in bounds}
+    $\hat\thetav \leftarrow \thetav_\text{lo} + \hat\thetav_\text{norm}\odot(\thetav_\text{hi}-\thetav_\text{lo})$\;
+    $\hat\alpha \leftarrow \mathcal{F}(\hat\thetav, T_\mathcal{B})$ \tcp*{complex128, band-averaged}
+    $\mathcal{L}\leftarrow \mathrm{MSE}(\hat\alpha,\alpha_\mathcal{B}) + \lambda\,\mathrm{MSE}(\hat\thetav_\text{norm},\thetav_{\text{norm},\mathcal{B}})$\;
+    update $\psi$ with AdamW, gradient clipping 5\;
+  }
+  early stopping on validation $\mathcal{L}$\;
+}
+\end{algorithm}
+
+\section{Fine-tuning study}
+All runs below use the study budget (20\,000 samples, at most 40 epochs) and are evaluated by re-simulation on the
+same 300 held-out targets. The tandem--surrogate runs use the v1 forward surrogate.
+
+\paragraph{Architecture.} \Cref{tab:tandemarch,fig:tandemarch} compare five inverse architectures. All tandem
+networks reproduce targets more than twice as well as the direct network with the same budget. Deeper and wider
+networks help moderately: $512\times512\times256\times256$ reproduces the most targets to better than 0.05 (76\%), and
+$1024\times512\times256$ has the lowest median. A very deep, narrow network ($6\times256$) gives no benefit.
+
+\begin{table}[ht]
+\centering\small
+\caption{Inverse architecture (tandem through the surrogate) and the direct-inverse baseline. Re-simulation RMSE with
+the exact physics.}
+\label{tab:tandemarch}
+\begin{adjustbox}{max width=\linewidth}\input{generated/tab_tandem_arch}\end{adjustbox}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.85\textwidth]{08_tandem_arch.png}
+\caption{Inverse-network architecture study.}
+\label{fig:tandemarch}
+\end{figure}
+
+\paragraph{Parameter-supervision weight $\lambda$.} A small weight ($\lambda=0.02$) is best (\cref{tab:tandemlambda}).
+Without it ($\lambda=0$) the network may drift into regions of design space where the surrogate is inaccurate. Large
+weights ($\lambda\ge0.1$) push the tandem back towards the averaging behaviour of the direct network.
+
+\begin{table}[ht]
+\centering\small
+\caption{Effect of the $\theta$-supervision weight $\lambda$ in \cref{eq:tandem}.}
+\label{tab:tandemlambda}
+\begin{adjustbox}{max width=\linewidth}\input{generated/tab_tandem_lambda}\end{adjustbox}
+\end{table}
+
+\paragraph{Surrogate vs exact physics.} With an identical budget of 20 epochs, training through the exact physics
+gives a lower median re-simulation error than training through the surrogate (\cref{tab:tandemphys}). The surrogate's
+smoothing of sharp resonances is inherited by a tandem trained through it. The cost is about 5$\times$ longer
+training. As shown below, this advantage did not survive full-scale training, which is a reminder that
+short-budget comparisons can mislead.
+
+\begin{table}[ht]
+\centering\small
+\caption{Tandem through the surrogate vs through the exact physics (same 20-epoch budget).}
+\label{tab:tandemphys}
+\begin{adjustbox}{max width=\linewidth}\input{generated/tab_tandem_physics}\end{adjustbox}
+\end{table}
+
+\section{Final results}
+The tuned configuration (v2) uses $512\times512\times256\times256$ and $\lambda=0.02$, trained on all 40\,000 samples
+for up to 80 epochs. \Cref{tab:inverse} reports all inverse models on \res{inv.vtwo.n} held-out targets before and
+after tuning. The cVAE and refinement rows are discussed in \cref{ch:cvae,ch:refine}.
+
+\begin{table}[ht]
+\centering\small
+\caption{Inverse models on held-out targets: exact-physics re-simulation RMSE (median, mean) and share of targets
+with RMSE $<0.05$, before (v1) and after (v2) fine-tuning.}
+\label{tab:inverse}
+\begin{adjustbox}{max width=\linewidth}\input{generated/tab_inverse_v1v2}\end{adjustbox}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.75\textwidth]{05_inverse_comparison.png}
+\caption{Mean re-simulation RMSE of all inverse models (v2).}
+\label{fig:invcomp}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{12_inverse_examples.png}
+\caption{Outputs of the inverse models for four held-out targets (black), chosen by peak absorption. Each coloured
+curve is the exact-physics absorption of the material proposed by one model; the legend gives its re-simulation RMSE.}
+\label{fig:invexamples}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.75\textwidth]{12_resim_cdf.png}
+\caption{Cumulative distribution of the re-simulation error over 300 held-out targets: the further left a curve,
+the better the model. The dotted line marks RMSE $=0.05$.}
+\label{fig:invcdf}
+\end{figure}
+
+\Cref{fig:invexamples} shows what the models actually output. For the strongly resonant targets (bottom row) the
+direct network proposes a material with resonances at the wrong frequencies, a typical result of averaging
+incompatible solutions. The tandem networks place the peaks correctly, and refinement matches them almost exactly
+(RMSE 0.003--0.007). For the broad, high-absorption target (top right) all models do reasonably well. The top-left
+case shows the limits of local refinement: started from a poor proposal, it converges to a different resonance and
+ends worse than the surrogate-trained tandem. The full error distributions (\cref{fig:invcdf}) confirm the ranking.
+Refinement gives errors below $10^{-2}$ for 58\% of targets (the best network alone: 23\%), while the direct network's curve lies furthest right.
+
+Four conclusions follow:
+\begin{enumerate}
+\item \textbf{The direct network fails because of non-uniqueness.} Its median error (\res{inv.vtwo.direct.med}) is
+  \emph{worse than predicting the mean curve} (\res{inv.vtwo.baselinemeancurve.med}), even though its parameter
+  error is the lowest of all models (\res{inv.vtwo.direct.par}, against \res{inv.vtwo.tandemsurrogate.par} for the
+  tandem). It is ``closest'' to the true $\thetav$ on average precisely because it averages incompatible solutions.
+\item \textbf{Tandem training fixes this.} The tuned tandem through the surrogate reaches a median of
+  \res{inv.vtwo.tandemsurrogate.med} and reproduces \res{inv.vtwo.tandemsurrogate.frac} of targets to better than
+  0.05, a threefold improvement over the direct network.
+\item \textbf{Fine-tuning helped the surrogate-based tandem most} (median \res{inv.vone.tandemsurrogate.med}
+  $\to$ \res{inv.vtwo.tandemsurrogate.med}), because both the inverse architecture and the training length improved.
+\item \textbf{Training through the exact physics is harder to optimise at full scale.} In the short-budget study it
+  was slightly better than the surrogate route (\cref{tab:tandemphys}). In the final run, the larger inverse network
+  trained through the physics stopped early (\res{ep.vtwo.tandem_physics} epochs; validation loss stopped improving)
+  and reached a median of \res{inv.vtwo.tandemphysics.med}. The exact absorption surface is rugged, full of sharp
+  resonances, and gives noisy gradients. The surrogate is a \emph{smoothed} version of it and is easier to descend.
+  As \cref{ch:selection} shows, however, the physics-trained tandem generalises better to the unusual targets
+  derived from noise spectra.
+\end{enumerate}

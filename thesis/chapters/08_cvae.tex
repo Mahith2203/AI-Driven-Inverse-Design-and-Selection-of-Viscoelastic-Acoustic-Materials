@@ -1,0 +1,175 @@
+\chapter{Model III: Conditional Variational Autoencoder}
+\label{ch:cvae}
+
+A tandem network returns one answer per target. For material selection it is more useful to see \emph{many}
+different materials that satisfy the same target: a soft thin layer, a stiffer thick one, a more or less
+temperature-sensitive one. These can then be compared against practical constraints. A conditional VAE models the
+whole distribution $p(\thetav\,|\,\alpha,T)$ and generates candidates by sampling.
+
+\Cref{fig:flow_cvae} shows the flowchart of this chapter.
+
+\chapterflow{\begin{tikzpicture}[flow]
+\node[fin=2.2cm] (a) {Target $\alpha$, $T$};
+\node[fml=2.4cm, right=of a] (b) {Train cVAE:\\recon. + KL +\\physics term};
+\node[fdec=1.9cm, right=of b] (c) {candidates\\diverse?};
+\node[fml=2.2cm, right=of c] (d) {Sample $K=32$\\latent codes};
+\node[fstep=2.2cm, right=of d] (e) {Re-simulate all,\\keep best of $K$};
+\node[fout=2.2cm, right=of e] (f) {Set of different\\valid materials};
+\node[fbad=2.4cm, below=0.9cm of c] (x) {Posterior collapse:\\add free bits,\\tune latent size};
+\draw[farr] (a)--(b); \draw[farr] (b)--(c); \draw[farr] (c)--node[flab,above]{yes}(d); \draw[farr] (d)--(e); \draw[farr] (e)--(f);
+\draw[farr] (c)--node[flab,right]{no}(x); \draw[farr] (x) -| (b);
+\end{tikzpicture}}{Flowchart of \cref{ch:cvae}: training the generative inverse model and using it at design time.}{fig:flow_cvae}
+
+\section{Architecture}
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\small, node distance=0.5cm,
+  blk/.style={draw, rounded corners, align=center, minimum height=0.9cm, fill=#1!15},
+  arr/.style={-{Stealth[length=2mm]}, thick}]
+\node[blk=gray] (c) {$\alpha(f), T$};
+\node[blk=purple, right=0.7cm of c, text width=2.1cm] (cn) {Condition net\\{\footnotesize 65$\to$256$\to$128}};
+\node[blk=gray, above=1.0cm of c] (th) {$\thetav_\text{norm}$};
+\node[blk=orange, right=0.7cm of th, text width=2.1cm] (enc) {Encoder\\{\footnotesize $(15{+}128)\to256\to256$}};
+\node[blk=yellow, right=0.7cm of enc] (mu) {$\mu, \log\sigma^2$};
+\node[blk=yellow, right=0.7cm of mu] (z) {$z = \mu+\sigma\epsilon$};
+\node[blk=blue, below right=0.25cm and 0.7cm of z, text width=2.1cm] (dec) {Decoder\\{\footnotesize $(d_z{+}128)\to256\to256\to15$, sigmoid}};
+\node[blk=green, right=0.7cm of dec] (out) {$\hat\thetav_\text{norm}$};
+\node[blk=blue!50!gray, below=0.6cm of out, text width=1.9cm] (phys) {exact physics $\mathcal{F}$};
+\draw[arr] (c) -- (cn); \draw[arr] (th) -- (enc); \draw[arr] (cn) -- (enc); \draw[arr] (enc) -- (mu); \draw[arr] (mu) -- (z);
+\draw[arr] (z) -- (dec); \draw[arr] (cn.east) -- ++(0.3,0) |- (dec.west); \draw[arr] (dec) -- (out); \draw[arr] (out) -- (phys);
+\node[below=0.05cm of cn, text=gray, font=\footnotesize, text width=4cm, align=center] {at design time: $z\sim\mathcal{N}(0,I)$, encoder unused};
+\end{tikzpicture}
+\caption{Conditional VAE. The condition network embeds the target; the encoder is used only in training.}
+\label{fig:arch_cvae}
+\end{figure}
+
+The model has three parts (\cref{fig:arch_cvae}). A condition network embeds the target $(\alpha,T)$ into 128
+features. An encoder $q(z\,|\,\thetav,c)$ outputs the mean and log-variance of a $d_z$-dimensional Gaussian. A
+decoder $p(\thetav\,|\,z,c)$ maps latent sample and condition to a design with sigmoid outputs. At design time the
+encoder is discarded, and candidates are generated as $\hat\thetav=\text{dec}(z,c)$ with $z\sim\mathcal{N}(0,I)$.
+
+\begin{table}[ht]
+\centering\small
+\caption{Layer summary of the tuned cVAE (v2, latent dimension 8).}
+\label{tab:cvaelayers}
+\begin{tabular}{@{}llrr@{}}
+\toprule
+Block & Layers (SiLU between) & Output & Parameters\\
+\midrule
+Condition net & $65\to256\to128$ & 128 & 49\,792\\
+Encoder & $(15+128)\to256\to256\to2\times8$ & $\mu,\log\sigma^2\in\R^8$ & 106\,768\\
+Decoder & $(8+128)\to256\to256\to15$, sigmoid & $\hat\thetav_\text{norm}$ & 104\,719\\
+\midrule
+Total & & & 261\,279\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\begin{adjustbox}{max width=\linewidth}
+\begin{tikzpicture}[font=\small,
+  b/.style={draw, rounded corners, align=center, fill=#1!12, minimum height=1.0cm, text width=2.3cm},
+  arr/.style={-{Stealth[length=2mm]}, thick}]
+\node[font=\bfseries] at (4.5,1.1) {(a) training};
+\node[b=gray] (th) at (0,0) {true $\thetav$};
+\node[b=gray] (c) at (0,-1.8) {condition $\alpha$, $T$};
+\node[b=orange] (enc) at (3.0,0) {encoder};
+\node[b=yellow] (z) at (6.0,0) {$z\sim q(z\,|\,\thetav,c)$};
+\node[b=blue] (dec) at (6.0,-1.8) {decoder};
+\node[b=green] (out) at (9.0,-1.8) {$\hat\thetav$};
+\node[b=gray] (ph) at (9.0,0) {physics $\mathcal F(\hat\thetav)$};
+\draw[arr] (th) -- (enc); \draw[arr] (c) -| (enc); \draw[arr] (enc) -- (z); \draw[arr] (z) -- (dec); \draw[arr] (c) -- (dec);
+\draw[arr] (dec) -- (out); \draw[arr] (out) -- (ph);
+\node[font=\footnotesize] at (4.5,-3.0) {loss: $\|\hat\thetav-\thetav\|^2$ + free-bits KL + $\gamma\,\|\mathcal F(\hat\thetav)-\alpha\|^2$};
+\draw[gray, dashed] (10.6,1.3) -- (10.6,-3.3);
+\begin{scope}[xshift=12.2cm]
+\node[font=\bfseries] at (3.2,1.1) {(b) design (sampling)};
+\node[b=yellow] (z2) at (0,0) {$z_k\sim\mathcal N(0,I)$,\\$k=1,\dots,K$};
+\node[b=gray] (c2) at (0,-1.8) {target $\alpha_t$, $T$};
+\node[b=blue] (dec2) at (3.2,-0.9) {decoder};
+\node[b=green] (o2) at (6.4,-0.9) {$K$ candidate\\designs $\hat\thetav_k$};
+\node[b=gray] (s2) at (6.4,-2.6) {score with $\mathcal F$,\\keep the best};
+\draw[arr] (z2) -- (dec2); \draw[arr] (c2) -- (dec2); \draw[arr] (dec2) -- (o2); \draw[arr] (o2) -- (s2);
+\end{scope}
+\end{tikzpicture}
+\end{adjustbox}
+\caption{The cVAE in training (a) and at design time (b). The encoder is used only in training; at design time
+many latent samples give many candidate materials, which are scored with the exact physics.}
+\label{fig:cvaemodes}
+\end{figure}
+
+\section{Loss and posterior collapse}
+The training loss combines reconstruction, regularisation and physics consistency:
+\begin{equation}
+  \mathcal{L}_\text{cVAE} = \underbrace{\mathrm{MSE}(\hat\thetav,\thetav)}_\text{reconstruction}
+  + \frac{\beta}{P}\sum_{j=1}^{d_z}\max\bigl(\lambda_\text{fb},\ \mathrm{KL}_j\bigr)
+  + \gamma\,\mathrm{MSE}\bigl(\mathcal{F}(\hat\thetav,T),\alpha\bigr),
+  \label{eq:cvaeloss}
+\end{equation}
+with $\mathrm{KL}_j$ the batch-averaged KL divergence of latent dimension $j$ from the prior. The physics term (through
+the exact physics) makes every decoded sample reproduce the target, as in the tandem.
+
+The first version ($\lambda_\text{fb}=0$) suffered textbook posterior collapse~\cite{bowman2016}. The condition alone
+lets the decoder predict a good $\thetav$, so the optimiser switches the latent code off ($q=p$) and all 32 samples for
+a target were nearly identical (mean pairwise distance 0.01 in normalised space). Free bits~\cite{kingma2016iaf} fix
+this: each latent dimension may carry $\lambda_\text{fb}$ nats of information at no cost, so the optimiser has no
+incentive to empty it.
+
+\section{Fine-tuning study: latent size and free bits}
+Nine combinations of $d_z\in\{2,4,8\}$ and $\lambda_\text{fb}\in\{0,0.2,0.5\}$ were trained through the exact physics
+(20\,000 samples, 15 epochs) and evaluated on 300 held-out targets with 32 samples each
+(\cref{tab:cvae,fig:cvae}). Diversity is the mean pairwise distance between the 32 samples in normalised design space.
+``Best of 32'' selects the sample with the lowest exact-physics error, which is what the design procedure does.
+
+\begin{table}[ht]
+\centering\small
+\caption{cVAE: latent size $\times$ free bits. Diversity and re-simulation RMSE on 300 held-out targets.}
+\label{tab:cvae}
+\begin{adjustbox}{max width=\linewidth}\input{generated/tab_cvae}\end{adjustbox}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{08_cvae.png}
+\caption{Left: candidate diversity vs free bits (posterior collapse at $\lambda_\text{fb}=0$). Right: re-simulation
+error of the best of 32 samples (solid) and of a single sample (dotted).}
+\label{fig:cvae}
+\end{figure}
+
+The study shows:
+\begin{itemize}
+\item \textbf{Without free bits every model collapses} (diversity 0.01--0.02, regardless of latent size), and best-of-32
+  is no better than a single sample, because all samples are the same.
+\item \textbf{With free bits, diversity rises 8--18$\times$} and best-of-32 improves accordingly (median 0.035--0.044
+  vs 0.049--0.052 without free bits). The benefit comes from \emph{choosing} among diverse candidates with the exact
+  physics. A single sample is no better than before, because the extra diversity also contains poorer designs.
+\item Latent size matters less than free bits. The best combination is $d_z=8$, $\lambda_\text{fb}=0.5$ (median
+  0.035). With $d_z=2$, $\lambda_\text{fb}=0.5$ is too much: diversity drops again, which suggests the two dimensions
+  are pushed to encode noise.
+\end{itemize}
+
+\section{One target, many materials}
+\Cref{fig:nonunique} shows the most direct output of the cVAE: 200 samples for a single held-out target, of which the
+12 best are plotted. They reproduce the same absorption curve almost identically, yet they are different materials.
+Their thickness ranges from 31 to 48\,mm, their density from about 1100 to 1660\,kg/m$^3$, and their stiffness and
+loss-factor curves differ visibly. This is the non-uniqueness of \cref{sec:ml} made concrete, and it is what makes
+the cVAE useful for selection: an engineer can choose among these equivalent designs by weight, thickness or
+temperature sensitivity.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{12_nonuniqueness.png}
+\caption{Twelve cVAE candidates for one target: nearly identical absorption (left) from different stiffness
+(centre) and damping (right) curves, thicknesses and densities.}
+\label{fig:nonunique}
+\end{figure}
+
+\section{Final results}
+The tuned cVAE (v2: $d_z=8$, $\lambda_\text{fb}=0.5$, $\beta=1$, $\gamma=0.5$) trained on the full data reaches a
+best-of-32 median re-simulation RMSE of \res{inv.vtwo.cvaebestofK.med} (mean \res{inv.vtwo.cvaebestofK.mean}) with
+candidate diversity \res{inv.vtwo.cvaebestofK.div} (v1: \res{inv.vone.cvaebestofK.med}, diversity
+\res{inv.vone.cvaebestofK.div}); see \cref{tab:inverse}. Tuning (latent 8, free bits 0.5, full training) improved it the most of all models, both in accuracy and in
+diversity, and its best-of-32 accuracy now approaches the best tandem network. Its value
+lies in the diversity: in the design procedure (\cref{ch:refine}) it supplies 64 different starting points, so that
+physics refinement can explore several families of solutions instead of one.

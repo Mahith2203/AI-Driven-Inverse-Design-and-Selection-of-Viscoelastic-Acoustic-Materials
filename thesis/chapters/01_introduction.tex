@@ -1,0 +1,167 @@
+\chapter{Introduction}
+\label{ch:intro}
+
+\Cref{fig:projectflow} gives the flowchart of the entire project. Each box names the chapter in which that step is
+described; the same colour code is used for the flowchart at the start of every chapter.
+
+\begin{figure}[p]
+\centering
+\begin{adjustbox}{max width=\linewidth, max totalheight=0.88\textheight}
+\begin{tikzpicture}[flow, node distance=0.75cm]
+% ---- column 1: problem, data, physics
+\node[fin=3.4cm] (p) {\textbf{Problem statement}\\noise spectrum + operating\\temperature range (21--44\,\si{\celsius})};
+\node[fin=3.4cm, below=of p] (d) {\textbf{Data collection} (Ch.~\ref{ch:data})\\DMA curves, datasheets,\\papers, measured $\alpha$, ESC-50};
+\node[fstep=3.4cm, below=of d] (lib) {\textbf{Real-material library}\\Prony + WLF/Arrhenius fits,\\every assumption flagged};
+\node[fstep=3.4cm, below=of lib] (ph) {\textbf{Differentiable physics}\\(Ch.~\ref{ch:physics}) Prony, WLF,\\impedance tube, Miki};
+\node[fdec=2.2cm, below=0.6cm of ph] (v1) {matches\\measured $\alpha$?};
+\node[fbad=2.2cm, left=0.6cm of v1] (x1) {exclude /\\revise model};
+% ---- column 2: learning
+\node[fstep=3.4cm, right=2.3cm of p] (ds) {\textbf{Synthetic dataset} (Ch.~\ref{ch:dataset})\\50\,000 LHS materials,\\importance balanced};
+\node[fml=3.4cm, below=of ds] (fw) {\textbf{Forward surrogate}\\(Ch.~\ref{ch:forward}) MLP,\\BCE on logits};
+\node[fml=3.4cm, below=of fw] (inv) {\textbf{Inverse models}\\direct, tandem (Ch.~\ref{ch:tandem}),\\cVAE (Ch.~\ref{ch:cvae})};
+\node[fml=3.4cm, below=of inv] (ft) {\textbf{Fine-tuning study}\\50+ models: layers, width,\\activations, loss, $\lambda$, free bits};
+\node[fdec=2.2cm, below=0.6cm of ft] (v2) {re-simulation\\error low?};
+% ---- column 3: design, selection, outputs
+\node[fml=3.4cm, right=2.3cm of ds] (rf) {\textbf{Physics refinement}\\(Ch.~\ref{ch:refine}) robust over\\temperature, AI + random starts};
+\node[fout=3.4cm, below=of rf] (id) {\textbf{Ideal material}\\$E^*(f,T)$, $\rho$, thickness $d$};
+\node[fstep=3.4cm, below=of id] (rk) {\textbf{Selection} (Ch.~\ref{ch:selection})\\rank library materials\\(from column A),\\property gap};
+\node[fout=3.4cm, below=of rk] (out) {\textbf{Outputs} (Ch.~\ref{ch:outputs})\\spec sheets, rankings,\\design charts, robustness};
+\node[fstep=3.4cm, below=of out] (val) {\textbf{Validation} (Ch.~\ref{ch:validation})\\vs measurements and\\published work};
+\node[fin=3.4cm, below=of val] (lim) {\textbf{Limitations, failures,}\\\textbf{conclusions} (Ch.~\ref{ch:limitations}--\ref{ch:conclusion})};
+% ---- arrows
+\draw[farr] (p) -- (d); \draw[farr] (d) -- (lib); \draw[farr] (lib) -- (ph); \draw[farr] (ph) -- (v1);
+\draw[farr] (v1) -- node[flab, above]{no} (x1); \draw[farr] (x1) |- (lib.west);
+\draw[farr] (v1.south) -- ++(0,-0.5) node[flab, right]{yes} -| ($(ph.east)!0.5!(ft.west)$) |- (ds.west);
+\draw[farr] (ds) -- (fw); \draw[farr] (fw) -- (inv); \draw[farr] (inv) -- (ft); \draw[farr] (ft) -- (v2);
+\draw[farr] (v2.east) -- node[flab, above]{no} ++(0.6,0) |- (ft.east);
+\draw[farr] (v2.south) -- ++(0,-0.5) node[flab, right]{yes} -| ($(ft.east)!0.5!(rk.west)$) |- (rf.west);
+\draw[farr] (rf) -- (id); \draw[farr] (id) -- (rk); \draw[farr] (rk) -- (out); \draw[farr] (out) -- (val); \draw[farr] (val) -- (lim);
+% ---- phase backgrounds
+\begin{scope}[on background layer]
+\node[fit=(p)(x1)(v1), draw=fcline!40, dashed, rounded corners, inner sep=6pt, label={[font=\small\bfseries]above:A. Inputs, data and physics}] {};
+\node[fit=(ds)(v2), draw=fcline!40, dashed, rounded corners, inner sep=6pt, label={[font=\small\bfseries]above:B. Learning and tuning}] {};
+\node[fit=(rf)(lim), draw=fcline!40, dashed, rounded corners, inner sep=6pt, label={[font=\small\bfseries]above:C. Design, selection, validation}] {};
+\end{scope}
+\end{tikzpicture}
+\end{adjustbox}
+\caption{Flowchart of the entire project. Grey: inputs and reporting; blue: physics and data processing; orange:
+learning and optimisation; green: outputs; red: failure path; diamonds: checks.}
+\label{fig:projectflow}
+\end{figure}
+
+\section{Motivation}
+Environmental noise is one of the most widespread pollutants in growing cities. Traffic, rail, construction and
+domestic machinery expose large populations to sound levels associated with stress, sleep disturbance and reduced
+productivity. In India, noise is monitored by the Central Pollution Control Board, and long-term records for major
+cities regularly exceed the prescribed limits~\cite{garg2023india}. Passive noise control (absorbing or damping sound
+with materials) remains the cheapest and most robust way to reduce exposure.
+
+Choosing a material for a noise problem is still largely a trial-and-error process. A candidate is chosen from
+experience, samples are made and measured in an impedance tube or a reverberation room, and the cycle repeats until the
+result is acceptable. Each cycle costs material, energy and time. Preceding work on this problem at IIT
+Madras~\cite{sriraj2026} attacked the cost of this loop from the \emph{forward} direction. It built a COMSOL--MATLAB
+pipeline that simulates an ISO 10534-2 impedance tube~\cite{iso10534} and trained neural surrogates (MLP, Fourier
+neural operator) that predict the absorption spectrum of a viscoelastic layer from its dynamic-mechanical (DMA)
+properties in milliseconds instead of minutes.
+
+A fast forward model answers \emph{``how well does this material absorb?''}. The engineer's real question is the reverse:
+\begin{quote}
+\emph{``Here is my noise and here is the temperature range it must work in. What material properties and thickness do
+I need, and which real material should I buy?''}
+\end{quote}
+This report addresses that inverse question.
+
+\section{Problem statement}
+\begin{quote}
+\textbf{Given a target noise spectrum and an operating temperature range, develop an AI-driven inverse-design framework
+that identifies physically valid viscoelastic material properties and thickness, and maps them to real, commercially
+available materials ranked by acoustic performance and practical constraints.}
+\end{quote}
+The problem has four features that make it hard, and they shape the methods used:
+\begin{enumerate}
+\item \textbf{Non-uniqueness.} Many different materials (different moduli, relaxation times, densities and
+  thicknesses) produce the same absorption curve. A naive regression from the curve to the properties averages
+  incompatible answers.
+\item \textbf{Physical validity.} The designed properties must describe a real linear viscoelastic material: causal,
+  dissipative and temperature dependent in a physically consistent way.
+\item \textbf{Robustness.} A treatment must work over the whole operating range (here 21--44\,\si{\celsius}, the
+  2024 minimum and maximum temperatures of Chennai used in~\cite{sriraj2026}), not at a single temperature.
+\item \textbf{Grounding in real materials.} The final answer must be a material one can obtain, so ideal designs have
+  to be mapped to a curated library of measured materials.
+\end{enumerate}
+
+\section{Objectives}
+\begin{enumerate}
+\item Build a validated, differentiable physics model of a layer in an impedance tube for viscoelastic and porous
+  materials, including temperature effects.
+\item Curate a real-material library from openly available measurements and datasheets, documenting every assumption.
+\item Generate a balanced synthetic dataset and train forward and inverse models: direct inverse, tandem networks
+  through a surrogate and through the exact physics, and a conditional VAE.
+\item Fine-tune each model (architecture, activation, loss, data size, latent dimension, regularisation) in a
+  systematic study.
+\item Combine the models with physics refinement into a robust design procedure, and rank real materials for real
+  noise spectra.
+\end{enumerate}
+
+\section{Overview of the framework}
+\Cref{fig:pipeline} summarises the pipeline developed in this work.
+
+\begin{figure}[ht]
+\centering
+\begin{adjustbox}{max width=\linewidth}
+\begin{tikzpicture}[font=\small,
+  box/.style={draw, rounded corners, align=center, minimum height=1.1cm, text width=2.4cm, fill=#1!10},
+  box/.default=blue, arr/.style={-{Stealth[length=2.2mm]}, thick}]
+\node[box=gray] (noise) at (0,0) {Noise spectrum\\(ESC-50 class)};
+\node[box] (w) at (3.3,0) {A-weighted\\energy weights $w(f)$};
+\node[box=gray] (temp) at (0,-1.9) {Operating band\\21--44\,\si{\celsius}};
+\node[box] (tgt) at (3.3,-1.9) {Target\\absorption $\alpha_t(f)$};
+\node[box=orange, text width=2.9cm, minimum height=2.2cm] (ai) at (7.0,-0.95) {AI inverse design\\[2pt]
+  \footnotesize direct net\\ tandem (surrogate)\\ tandem (physics)\\ conditional VAE};
+\node[box=orange] (ref) at (10.6,-0.95) {Robust physics\\refinement (AI +\\random starts)};
+\node[box=green] (ideal) at (13.9,-0.95) {Ideal material\\$\Estar(f,T)$, $\rho$, $d$};
+\node[box=gray, text width=2.9cm] (lib) at (0,-4.1) {Real-material library\\(DMA, datasheets,\\measured $\alpha$)};
+\node[box=green, text width=2.9cm] (rank) at (7.0,-4.1) {Exact-physics ranking\\(thickness optimised,\\constraints)};
+\node[box=green] (gap) at (13.9,-4.1) {Property gap\\ideal vs real};
+\node[box=green] (out) at (10.6,-4.1) {Ranked real\\materials};
+\draw[arr] (noise) -- (w); \draw[arr] (w) -- (tgt); \draw[arr] (temp) -- (tgt);
+\draw[arr] (tgt.east) -- ++(0.35,0) |- (ai.west);
+\draw[arr] (ai) -- (ref); \draw[arr] (ref) -- (ideal);
+\draw[arr] (lib) -- (rank); \draw[arr] (rank) -- (out); \draw[arr] (ideal) -- (gap);
+\draw[thick] (tgt.south) -- (3.3,-4.1) node[pos=0.5, right, font=\footnotesize, align=left] {$w(f)$, $\alpha_t$,\\band $T$};
+\end{tikzpicture}
+\end{adjustbox}
+\caption{Overview of the inverse-design and selection framework. Orange: learning and optimisation; green: outputs;
+grey: inputs and data.}
+\label{fig:pipeline}
+\end{figure}
+
+\section{Contributions}
+\begin{itemize}
+\item A complete, open-source and tested Python package (\texttt{acoustinv}) that reproduces every number in this
+  report with one command (\cref{app:repo}).
+\item A differentiable impedance-tube model with Prony viscoelasticity, WLF and Arrhenius temperature shifting,
+  band-averaged absorption and a Miki porous model, validated against measured ISO 10534-2 data.
+\item A curated library of real materials, including a digitised manufacturer nomograph and an analysis of its
+  internal (Kramers--Kronig) inconsistency.
+\item A comparison of five inverse-design strategies with an honest metric (exact-physics re-simulation), showing why
+  naive inversion fails and how tandem, generative and physics-refinement methods fix it.
+\item A systematic fine-tuning study covering 50+ trained models.
+\item A set of practical outputs for every noise source: an ideal-material specification sheet, a ranking of real
+  materials with optimal thickness, design charts of absorption against thickness, and temperature-robustness curves.
+\item A physically important finding: commercial damping polymers are 3--4 orders of magnitude too stiff to absorb
+  airborne sound as solid layers. For airborne noise, porous treatments win, and the design target for future
+  damping-polymer composites is quantified.
+\end{itemize}
+
+\section{Organisation of the report}
+\Cref{ch:background} reviews viscoelasticity, acoustics of absorbing layers, noise metrics and machine learning for
+inverse problems. \Cref{ch:data} describes the data sources and the curation of the real-material library.
+\Cref{ch:physics} develops and validates the physics model, and \cref{ch:dataset} the synthetic dataset.
+\Cref{ch:forward,ch:tandem,ch:cvae,ch:refine} each treat one model family (forward surrogate, direct and tandem
+inverse networks, conditional VAE, and physics refinement), including architectures and fine-tuning.
+\Cref{ch:selection} applies the framework to four noise sources, and \cref{ch:outputs} presents the outputs
+an engineer receives: specification sheets, rankings, design charts and robustness curves. \Cref{ch:validation}
+validates the framework against measurements and compares its accuracy with published work, and
+\cref{ch:limitations} records the failures met along the way and the remaining limitations. \Cref{ch:discussion}
+discusses the results, and \cref{ch:conclusion} concludes.

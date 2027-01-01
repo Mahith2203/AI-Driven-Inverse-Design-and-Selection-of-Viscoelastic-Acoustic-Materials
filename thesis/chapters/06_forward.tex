@@ -1,0 +1,246 @@
+\chapter{Model I: Forward Surrogate}
+\label{ch:forward}
+
+The forward surrogate $\hat{\mathcal{F}}_\phi:(\thetav,T)\mapsto\alpha$ is the data-driven model of the preceding
+work~\cite{sriraj2026}, retrained on the new, temperature-dependent and balanced dataset. In this framework it has
+two roles: it is the baseline against which the exact differentiable physics is compared, and it is the frozen forward
+model inside the \emph{surrogate-based} tandem network (\cref{ch:tandem}).
+
+\Cref{fig:flow_forward} shows the flowchart of this chapter.
+
+\chapterflow{\begin{tikzpicture}[flow]
+\node[fin=2.3cm] (a) {Balanced dataset\\(Ch.~\ref{ch:dataset})};
+\node[fml=2.3cm, right=of a] (b) {Choose depth,\\width, activation,\\loss};
+\node[fml=2.3cm, right=of b] (c) {Train: AdamW,\\cosine LR,\\early stopping};
+\node[fstep=2.3cm, right=of c] (d) {Test: $R^2$, RMSE,\\peak errors,\\parity};
+\node[fdec=1.9cm, right=of d] (e) {best so far?};
+\node[fout=2.3cm, right=of e] (f) {Final surrogate\\(v2) $\to$ tandem};
+\node[fbad=2.3cm, below=0.9cm of c] (x) {Next configuration\\of the study};
+\draw[farr] (a)--(b); \draw[farr] (b)--(c); \draw[farr] (c)--(d); \draw[farr] (d)--(e); \draw[farr] (e)--node[flab,above]{yes}(f);
+\draw[farr] (e) |- node[flab,pos=0.25,right]{no / continue}(x); \draw[farr] (x) -| (b);
+\end{tikzpicture}}{Flowchart of \cref{ch:forward}: training and tuning the forward surrogate.}{fig:flow_forward}
+
+\section{Architecture}
+The surrogate is a fully connected network (\cref{fig:arch_fwd}). The input is the 15-dimensional normalised design
+vector concatenated with the normalised temperature (16 inputs). It is followed by $L$ hidden layers of width $H$ with
+SiLU activations~\cite{elfwing2018silu}, $\mathrm{SiLU}(x)=x\,\sigma(x)$, and a linear output layer producing 64
+logits $\ell(f)$, one per frequency. The absorption is $\hat\alpha=\sigma(\ell)\in(0,1)$, so every prediction is
+automatically a valid absorption coefficient.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\small,
+  lay/.style={draw, rounded corners=2pt, minimum width=0.55cm, fill=#1!15, align=center},
+  arr/.style={-{Stealth[length=2mm]}}]
+\node[lay=gray, minimum height=2.6cm] (in) {\rotatebox{90}{$[\thetav_\text{norm}, T_\text{norm}]\in\R^{16}$}};
+\node[lay=blue, minimum height=3.6cm, right=0.9cm of in] (h1) {\rotatebox{90}{Linear + SiLU ($H$)}};
+\node[lay=blue, minimum height=3.6cm, right=0.5cm of h1] (h2) {\rotatebox{90}{Linear + SiLU ($H$)}};
+\node[right=0.25cm of h2] (dots) {$\cdots$};
+\node[lay=blue, minimum height=3.6cm, right=0.25cm of dots] (hL) {\rotatebox{90}{Linear + SiLU ($H$)}};
+\node[lay=orange, minimum height=3.0cm, right=0.5cm of hL] (out) {\rotatebox{90}{Linear (64 logits)}};
+\node[lay=green, minimum height=3.0cm, right=0.7cm of out] (sig) {\rotatebox{90}{sigmoid $\to\hat\alpha(f)$}};
+\draw[arr] (in) -- (h1); \draw[arr] (h1) -- (h2); \draw[arr] (hL) -- (out); \draw[arr] (out) -- (sig);
+\node[below=0.15cm of h2, xshift=0.6cm] {$L$ hidden layers};
+\end{tikzpicture}
+\caption{Forward-surrogate architecture. Tuned configuration (v2): $L=4$, $H=512$ (829\,k parameters).}
+\label{fig:arch_fwd}
+\end{figure}
+
+\begin{table}[ht]
+\centering\small
+\caption{Layer-by-layer summary of the tuned forward surrogate (v2).}
+\label{tab:fwdlayers}
+\begin{tabular}{@{}llrr@{}}
+\toprule
+Layer & Operation & Output shape & Parameters\\
+\midrule
+Input & $[\thetav_\text{norm}, T_\text{norm}]$ & 16 & --\\
+Hidden 1 & Linear + SiLU & 512 & 8\,704\\
+Hidden 2 & Linear + SiLU & 512 & 262\,656\\
+Hidden 3 & Linear + SiLU & 512 & 262\,656\\
+Hidden 4 & Linear + SiLU & 512 & 262\,656\\
+Output & Linear (logits) $\to$ sigmoid & 64 & 32\,832\\
+\midrule
+Total & & & 829\,504\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Loss function}
+The first implementation used a sigmoid output trained with mean-squared error. On this problem it failed completely.
+Most target values are close to 0, and the network quickly drives the pre-activations to large negative values,
+where $\sigma'(\ell)\approx0$. The gradient then vanishes, the validation loss freezes after the first epoch, and the
+model predicts an almost constant spectrum. The arithmetic also slows dramatically on denormal floating-point numbers,
+which was fixed by flushing denormals to zero. The final loss works on the logits:
+\begin{equation}
+  \mathcal{L}_\text{fwd} = \underbrace{\frac{1}{F}\sum_f \mathrm{BCE}\bigl(\ell(f),\alpha(f)\bigr)}_{\text{gradient}\ \propto\ \hat\alpha-\alpha}
+  \;+\; 10\cdot\frac1F\sum_f\bigl(\sigma(\ell(f))-\alpha(f)\bigr)^2 .
+  \label{eq:fwdloss}
+\end{equation}
+Binary cross-entropy accepts soft targets $\alpha\in[0,1]$. Its gradient with respect to the logit is
+$\hat\alpha-\alpha$, which does not vanish when $\hat\alpha$ saturates. The MSE term aligns the objective with the
+reported metric. \Cref{tab:fwdloss} confirms the diagnosis in a controlled comparison.
+
+\section{Training}
+Training uses AdamW~\cite{loshchilov2019adamw} (learning rate $2\times10^{-3}$, weight decay $10^{-5}$, batch 512),
+\texttt{ReduceLROnPlateau} (halving the learning rate after a third of the patience without improvement), gradient
+clipping at norm 5, and early stopping on the validation loss (patience 25, best weights restored).
+
+\begin{figure}[ht]
+\centering
+\begin{adjustbox}{max width=\linewidth}
+\begin{tikzpicture}[font=\small,
+  st/.style={draw, rounded corners, align=center, fill=#1!12, minimum height=1.2cm, text width=2.7cm},
+  arr/.style={-{Stealth[length=2mm]}, thick}]
+\node[st=gray] (d) at (0,0) {mini-batch\\$(\thetav_\text{norm}, T, \alpha)$};
+\node[st=blue] (n) at (3.8,0) {surrogate\\logits $\ell=\hat{\mathcal F}_\phi(\thetav,T)$};
+\node[st=orange] (l) at (7.6,0) {loss\\BCE$(\ell,\alpha)$ + 10\,MSE};
+\node[st=orange] (o) at (11.4,0) {AdamW step,\\gradient clipping};
+\node[st=green] (v) at (11.4,-2.2) {epoch end: validation,\\LR scheduler,\\early stopping};
+\node[st=green] (b) at (5.4,-2.2) {stop: restore\\best weights};
+\draw[arr] (d) -- (n); \draw[arr] (n) -- (l); \draw[arr] (l) -- (o); \draw[arr] (o) -- (v);
+\draw[arr] (v) -- node[above, font=\footnotesize, align=center]{no improvement\\for 25 epochs} (b);
+\draw[arr] (v.south) -- ++(0,-0.5) -| node[pos=0.25, below, font=\footnotesize]{next epoch} (d.south);
+\end{tikzpicture}
+\end{adjustbox}
+\caption{Training loop of the forward surrogate (the same loop, with model-specific losses, trains every network in
+this work).}
+\label{fig:trainloop}
+\end{figure}
+
+\Cref{fig:trainloop} shows the loop. \Cref{fig:trainingcurves} shows the training and validation curves of all five
+networks of the final (v2) pipeline. They behave differently:
+\begin{itemize}
+\item The \textbf{forward surrogate} and the \textbf{direct inverse} develop a growing gap between training and validation
+  loss after about 40 epochs. Validation loss levels off while training loss keeps falling, which is mild overfitting.
+  Early stopping on the validation loss and restoring the best weights prevent it from affecting the final models.
+\item The \textbf{tandem (surrogate)} and the \textbf{cVAE} keep training and validation loss together for all 80 epochs:
+  their objectives (reproducing the curve, or matching a distribution) leave less room to memorise individual samples.
+\item The \textbf{tandem (physics)} drops quickly, plateaus after about 7 epochs, and stops early at epoch
+  \res{ep.vtwo.tandem_physics}. This is the rugged optimisation landscape discussed in \cref{ch:tandem}.
+\end{itemize}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{04_training_curves.png}
+\caption{Training and validation loss of the five final (v2) networks. Each loss has its own scale and units.}
+\label{fig:trainingcurves}
+\end{figure}
+
+\section{Fine-tuning study}
+\label{sec:fwdstudy}
+All study runs use the same reduced budget (20\,000 training samples, at most 60 epochs, patience 8) and are
+evaluated on the full 5\,000-sample test set. Repeating the reference configuration ($4\times256$, SiLU) three times
+gave $R^2=0.751$, 0.779 and 0.811, so differences below about 0.03 are within run-to-run variation.
+
+\paragraph{Depth and width.} Twelve architectures were trained (\cref{tab:fwdarch,fig:fwdarch}). Width matters more
+than depth: at every depth, 512 units beat 256, which beats 128. Depth helps up to four layers. The best network is
+$4\times512$ ($R^2=0.867$, peak-$\alpha$ error 0.146); six layers of 512 are slightly worse and twice as slow.
+
+\begin{table}[ht]
+\centering\small
+\caption{Forward surrogate: depth $\times$ width (study budget). Best in bold.}
+\label{tab:fwdarch}
+\begin{adjustbox}{max width=\linewidth}\input{generated/tab_forward_arch}\end{adjustbox}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{08_forward_arch.png}
+\caption{Forward surrogate fine-tuning: $R^2$ vs depth for three widths (left), and test RMSE vs number of
+parameters (right).}
+\label{fig:fwdarch}
+\end{figure}
+
+\paragraph{Activation and loss.} SiLU and ReLU are equivalent within noise. Tanh and GELU are slightly worse
+(\cref{tab:fwdact}). The loss function is decisive: plain MSE on a sigmoid output collapses ($R^2<0$), while
+BCE+MSE trains normally (\cref{tab:fwdloss}).
+
+\begin{table}[ht]
+\centering\small
+\begin{minipage}{0.48\textwidth}\centering
+\caption{Activation function ($4\times256$).}
+\label{tab:fwdact}
+\begin{adjustbox}{max width=\linewidth}\input{generated/tab_forward_act}\end{adjustbox}
+\end{minipage}\hfill
+\begin{minipage}{0.48\textwidth}\centering
+\caption{Loss function ($4\times256$).}
+\label{tab:fwdloss}
+\begin{adjustbox}{max width=\linewidth}\input{generated/tab_forward_loss}\end{adjustbox}
+\end{minipage}
+\end{table}
+
+\paragraph{Data size.} The learning curve (\cref{tab:fwddata,fig:fwddata}) improves steadily from $R^2=0.55$ at
+2\,500 samples to 0.89 at 40\,000, with no sign of saturation. This agrees with the preceding work observation that the
+MLP scales well with data~\cite{sriraj2026}. With the analytical physics, more data costs seconds rather than days.
+
+\begin{table}[ht]
+\centering\small
+\caption{Learning curve ($4\times256$).}
+\label{tab:fwddata}
+\begin{adjustbox}{max width=\linewidth}\input{generated/tab_forward_data}\end{adjustbox}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.6\textwidth]{08_forward_data.png}
+\caption{Forward-surrogate learning curve.}
+\label{fig:fwddata}
+\end{figure}
+
+\section{Final model and results}
+Based on the study, the final surrogate (v2) uses $4\times512$, SiLU and BCE+MSE, trained on all 40\,000 samples.
+\Cref{tab:fwdfinal} compares it with the untuned v1 model ($4\times256$).
+
+\begin{table}[ht]
+\centering
+\caption{Final forward surrogate on the test set (5\,000 samples).}
+\label{tab:fwdfinal}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Metric & v1 ($4\times256$) & v2 ($4\times512$, tuned)\\
+\midrule
+$R^2$ & \res{fwd.vone.r2} & \res{fwd.vtwo.r2}\\
+RMSE & \res{fwd.vone.rmse} & \res{fwd.vtwo.rmse}\\
+MAE & \res{fwd.vone.mae} & \res{fwd.vtwo.mae}\\
+Peak-$\alpha$ MAE & \res{fwd.vone.peak} & \res{fwd.vtwo.peak}\\
+Median peak-frequency error [octave] & \res{fwd.vone.peakfreq} & \res{fwd.vtwo.peakfreq}\\
+Time per sample, surrogate [ms] & \res{fwd.vone.mssur} & \res{fwd.vtwo.mssur}\\
+Time per sample, exact physics [ms] & \res{fwd.vone.msphys} & \res{fwd.vtwo.msphys}\\
+Epochs trained & \res{ep.vone.forward} & \res{ep.vtwo.forward}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{04_forward_examples.png}
+\caption{Exact physics (black) vs surrogate (dashed) for test samples ranging from strongly resonant to
+non-absorbing.}
+\label{fig:fwdexamples}
+\end{figure}
+
+The tuned surrogate is \emph{not} measurably better than the untuned one: $R^2$ \res{fwd.vtwo.r2} vs
+\res{fwd.vone.r2}, with nearly identical errors. The clear gains from width seen in the study (20\,000 samples, at most
+60 epochs) disappear when both models are trained on 40\,000 samples until convergence. Capacity is no longer the
+limiting factor; the sharp, narrow resonances are (\cref{fig:fwdexamples}). This is an instructive result: tuning
+conclusions drawn on a reduced budget must be re-checked at the full budget. The larger model is kept because it
+costs nothing in accuracy, but it is about twice as slow to evaluate.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{12_forward_parity.png}
+\caption{Forward surrogate (v2) on all 320\,000 test values. Left: parity plot (log colour scale). Right: mean and
+95th-percentile absolute error per frequency, compared with the mean absorption.}
+\label{fig:fwdparity}
+\end{figure}
+
+The parity plot (\cref{fig:fwdparity}) shows that most predictions lie on the diagonal. The spread is largest for
+high true values (resonance peaks), which the surrogate under-predicts. The error is largest below 300\,Hz, where
+thin, soft layers produce dense, narrow resonances. The mean error stays below 0.02 at every frequency.
+
+\Cref{fig:fwdexamples} shows typical behaviour. Broad features, plateau levels and the position of the main resonance
+are reproduced well (median peak-frequency error about 0.1 octave). The sharpest resonance spikes are smoothed and
+their height is under-predicted, the same limitation the preceding work reported for both MLP and FNO. Because the
+exact physics is itself cheap and differentiable, this limitation can be avoided entirely in the inverse models, which
+is the subject of the next chapter.

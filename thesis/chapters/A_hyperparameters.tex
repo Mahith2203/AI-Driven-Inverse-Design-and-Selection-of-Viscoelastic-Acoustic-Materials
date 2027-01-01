@@ -1,0 +1,12 @@
+The final configuration used for all results in this report (v2, after the fine-tuning study of Chapters 6--9)
+is listed below; it is the content of \texttt{configs/default.yaml}.
+
+\begin{table}[ht]
+\centering\small
+\caption{Hyperparameters of the final (v2) pipeline.}
+\begin{adjustbox}{max width=\linewidth}\input{generated/hyperparameters}\end{adjustbox}
+\end{table}
+
+The fine-tuning study used a reduced budget per run: 20\,000 training and 2\,500 validation samples, at most 60
+(forward), 40 (inverse), 20 (tandem, surrogate vs physics) and 15 (cVAE) epochs, early-stopping patience 8, and 300
+held-out targets for re-simulation. Settings are in the \texttt{study} section of the configuration.

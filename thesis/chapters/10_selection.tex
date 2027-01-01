@@ -1,0 +1,206 @@
+\chapter{Material Selection: Case Studies}
+\label{ch:selection}
+
+This chapter applies the complete framework to the problem statement: four real noise sources, the 21--44\,\si{\celsius}
+operating band, and the real-material library of \cref{ch:data}.
+
+\Cref{fig:flow_selection} shows the flowchart of this chapter.
+
+\chapterflow{\begin{tikzpicture}[flow]
+\node[fin=2.2cm] (a) {Noise spectrum\\(1/3 octave)};
+\node[fstep=2.2cm, right=of a] (b) {A-weighted\\energy weights\\$w(f)$};
+\node[fstep=2.2cm, right=of b] (c) {Target $\alpha_t(f)$};
+\node[fml=2.2cm, right=of c] (d) {Inverse design\\(Ch.~\ref{ch:refine})};
+\node[fout=2.2cm, right=of d] (e) {Ideal material\\and thickness};
+\node[fin=2.2cm, below=0.9cm of a] (l) {Real-material\\library};
+\node[fstep=2.2cm, right=of l] (g) {$\alpha$ for every\\thickness and $T$};
+\node[fstep=2.2cm, right=of g] (h) {Worst-case $\Aw$,\\constraints};
+\node[fout=2.2cm, right=of h] (r) {Ranking};
+\node[fout=2.2cm, right=of r] (p) {Property gap\\ideal vs real};
+\draw[farr] (a)--(b); \draw[farr] (b)--(c); \draw[farr] (c)--(d); \draw[farr] (d)--(e);
+\draw[farr] (l)--(g); \draw[farr] (g)--(h); \draw[farr] (h)--(r); \draw[farr] (e)--(p); \draw[farr] (r)--(p);
+\draw[farr] (b)--(h);
+\end{tikzpicture}}{Flowchart of \cref{ch:selection}: from a noise source to a design target, an ideal material and a ranking of real materials.}{fig:flow_selection}
+
+\section{From a noise spectrum to a design target}
+\label{sec:targets}
+For each noise class (\cref{fig:noisetarget}, left), the 1/3-octave spectrum is interpolated onto the 64-point grid,
+bands below 80\,Hz are dropped, and the A-weighting is added. This gives energy weights $w(f)\propto10^{L_A(f)/10}$
+with $\sum_f w=1$. The weights define the figure of merit $\Aw$ (\cref{eq:aw}) and a target absorption curve
+\begin{equation}
+  \alpha_t(f) = \alpha_\text{min} + (\alpha_\text{max}-\alpha_\text{min})\left(\frac{w(f)}{\max_f w}\right)^{\gamma},
+  \qquad \alpha_\text{min}=0.05,\ \alpha_\text{max}=0.95,\ \gamma=0.5,
+\end{equation}
+which asks for strong absorption where the A-weighted noise energy is concentrated (\cref{fig:noisetarget}, right).
+The exponent $\gamma<1$ widens the target around the peak. The target is what the inverse networks and the
+refinement aim at, while $\Aw$ is the quantity reported and used to rank real materials.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{10_noise_target.png}
+\caption{Left: relative 1/3-octave spectra of ten ESC-50 noise classes. Right: construction of the weights and the
+target curve for engine noise.}
+\label{fig:noisetarget}
+\end{figure}
+
+Four classes with different spectral peaks were selected: \textbf{engine} (A-weighted peak
+$\approx$\res{des.vtwo.engine.peak}\,Hz), \textbf{train} ($\approx$\res{des.vtwo.train.peak}\,Hz), \textbf{vacuum
+cleaner} ($\approx$\res{des.vtwo.vacuumcleaner.peak}\,Hz) and \textbf{car horn}
+($\approx$\res{des.vtwo.carhorn.peak}\,Hz).
+
+\section{Ranking real materials}
+For every material in the library, the absorption is computed with the exact physics at the five operating
+temperatures and at each thickness of a grid (2--80\,mm). Viscoelastic materials use their own Prony series and shift
+law; porous materials use the Miki model with their fitted $\sigma$. For each material, the thickness that maximises
+the \emph{worst-case} $\Aw$ over temperature is chosen, subject to $d\le80$\,mm and surface mass
+$\rho d\le150$\,kg/m$^2$. Materials are ranked by this worst-case $\Aw$, with ties broken by lower mass. In addition,
+the \textbf{property gap} between each real viscoelastic material and the AI-designed ideal is measured at
+25\,\si{\celsius} as the RMS difference of $\log_{10}|\Estar|$ (in decades) and of the loss factor over the band.
+
+\begin{figure}[ht]
+\centering
+\begin{adjustbox}{max width=\linewidth}
+\begin{tikzpicture}[font=\small,
+  b/.style={draw, rounded corners, align=center, fill=#1!12, minimum height=1.1cm, text width=2.4cm},
+  arr/.style={-{Stealth[length=2mm]}, thick}]
+\node[b=gray, text width=2.9cm] (lib) at (0,0.5) {library material\\(Prony + shift law,\\or porous $\sigma$)};
+\node[b=gray, text width=2.9cm] (d) at (0,-2.0) {thickness grid\\2--80\,mm};
+\node[b=blue] (ph) at (3.3,-0.8) {exact $\alpha(f)$ at\\5 temperatures};
+\node[b=blue] (aw) at (6.6,-0.8) {$\Aw(T)=\sum w\alpha$\\worst over $T$};
+\node[b=orange] (c) at (9.9,-0.8) {constraints\\$d\le80$\,mm,\\$\rho d\le150$\,kg/m$^2$};
+\node[b=green] (best) at (13.2,-0.8) {best thickness\\per material};
+\node[b=green] (rank) at (13.2,-2.6) {ranking by\\worst-case $\Aw$};
+\node[b=gray] (w) at (6.6,1.0) {noise weights $w(f)$};
+\draw[arr] (lib) -- (ph); \draw[arr] (d) -- (ph); \draw[arr] (ph) -- (aw); \draw[arr] (w) -- (aw); \draw[arr] (aw) -- (c); \draw[arr] (c) -- (best); \draw[arr] (best) -- (rank);
+\end{tikzpicture}
+\end{adjustbox}
+\caption{Ranking procedure for real materials.}
+\label{fig:rankflow}
+\end{figure}
+
+\section{Results}
+\begin{table}[ht]
+\centering\small
+\caption{Design and selection results (v2), worst case over 21--44\,\si{\celsius}. $\Delta L$: reduction of reflected
+A-weighted noise vs a rigid wall.}
+\label{tab:design}
+\begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}lrrrr@{}}
+\toprule
+ & Engine & Train & Vacuum cleaner & Car horn\\
+\midrule
+\multicolumn{5}{@{}l}{\emph{AI-designed ideal viscoelastic layer}}\\
+Thickness [mm] & \res{des.vtwo.engine.d} & \res{des.vtwo.train.d} & \res{des.vtwo.vacuumcleaner.d} & \res{des.vtwo.carhorn.d}\\
+Median $|\Estar|$ at 25\,\si{\celsius} [Pa] & \res{des.vtwo.engine.E} & \res{des.vtwo.train.E} & \res{des.vtwo.vacuumcleaner.E} & \res{des.vtwo.carhorn.E}\\
+Median loss factor & \res{des.vtwo.engine.eta} & \res{des.vtwo.train.eta} & \res{des.vtwo.vacuumcleaner.eta} & \res{des.vtwo.carhorn.eta}\\
+Worst-case $\Aw$ & \res{des.vtwo.engine.aw} & \res{des.vtwo.train.aw} & \res{des.vtwo.vacuumcleaner.aw} & \res{des.vtwo.carhorn.aw}\\
+$\Delta L$ [dB] & \res{des.vtwo.engine.db} & \res{des.vtwo.train.db} & \res{des.vtwo.vacuumcleaner.db} & \res{des.vtwo.carhorn.db}\\
+\midrule
+\multicolumn{5}{@{}l}{\emph{Best real material}}\\
+Material & \res{des.vtwo.engine.best} & \res{des.vtwo.train.best} & \res{des.vtwo.vacuumcleaner.best} & \res{des.vtwo.carhorn.best}\\
+Thickness [mm] & \res{des.vtwo.engine.bestd} & \res{des.vtwo.train.bestd} & \res{des.vtwo.vacuumcleaner.bestd} & \res{des.vtwo.carhorn.bestd}\\
+Worst-case $\Aw$ & \res{des.vtwo.engine.bestaw} & \res{des.vtwo.train.bestaw} & \res{des.vtwo.vacuumcleaner.bestaw} & \res{des.vtwo.carhorn.bestaw}\\
+$\Delta L$ [dB] & \res{des.vtwo.engine.bestdb} & \res{des.vtwo.train.bestdb} & \res{des.vtwo.vacuumcleaner.bestdb} & \res{des.vtwo.carhorn.bestdb}\\
+\midrule
+\multicolumn{5}{@{}l}{\emph{Best commercial damping polymer (3M ISD 113)}}\\
+Worst-case $\Aw$ & \res{des.vtwo.engine.isdaw} & \res{des.vtwo.train.isdaw} & \res{des.vtwo.vacuumcleaner.isdaw} & \res{des.vtwo.carhorn.isdaw}\\
+Stiffness gap to ideal [decades] & \res{des.vtwo.engine.gap} & \res{des.vtwo.train.gap} & \res{des.vtwo.vacuumcleaner.gap} & \res{des.vtwo.carhorn.gap}\\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+\Cref{tab:design} summarises the four case studies. The full rankings are in \cref{app:rankings}.
+
+\paragraph{The ideal viscoelastic layer is gel-soft.} For every noise source the AI design converges to a modulus of
+about 1.3--1.5\,kPa (three to four orders of magnitude softer than a typical damping polymer), with density near the
+lower bound of the design space. In \cref{fig:impedance} this is the region where $\sqrt{\rho\Estar}$ approaches $Z_0$.
+The designs reach worst-case $\Aw\approx$\,0.68--0.71, so roughly two thirds of the A-weighted noise energy is absorbed
+over the whole temperature band. Several parameters sit at or near the bounds of \cref{tab:space} (branch moduli $10^3$--$10^{4.5}$\,Pa,
+$\rho\approx900$--940\,kg/m$^3$): \emph{softer and lighter is better}, and only the bounds of physically reasonable solids
+stop the optimiser.
+
+\paragraph{Real damping polymers reflect almost everything.} The best commercial damping polymer, 3M ISD 113, has an
+excellent loss factor ($\eta\approx1$) yet absorbs only about 1--2\% of the noise energy at its best thickness. It is
+3.7--3.9 decades too stiff. The other polymers (NREL-A/B, PC/ABS) are 5--6.6 decades too stiff and absorb even less
+(\cref{fig:propgap}). This is not a deficiency of the materials; it is what they are designed for. Damping polymers
+dissipate \emph{vibration} energy in structures (constrained-layer damping), where stiffness and loss factor, not
+acoustic impedance, are what matters.
+
+\paragraph{Porous materials win.} For all four noise sources the recommended material is the recycled-polyester panel,
+followed by wool and the mixed-textile panel. They absorb 70--83\% of the A-weighted noise energy (5.3--7.8\,dB less
+reflected noise), which is better than the ideal \emph{solid} viscoelastic layer. Porous materials have a
+characteristic impedance close to $Z_0$ by construction, so they achieve impedance matching without needing an
+impractically soft solid. The best porous result is for the high-frequency sources (vacuum cleaner, car horn), where
+40--60\,mm of fibrous material absorbs more than 80\% of the A-weighted noise energy. Low-frequency engine and train noise requires the thickest
+layers.
+
+\paragraph{Temperature robustness.} The ranking uses the worst case over 21--44\,\si{\celsius}. For the porous
+materials temperature acts only through the air properties, and the worst and mean $\Aw$ differ by less than 0.01. For
+the viscoelastic designs the shaded bands in \cref{fig:design_engine,fig:design_vac} show the variation of the ideal
+layer's absorption over the band. The robust objective keeps it modest, but at the price of a lower peak than a design
+optimised for 25\,\si{\celsius} alone could reach.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{06_design_engine.png}
+\caption{Engine noise. Left: target, absorption band of the AI-designed ideal over 21--44\,\si{\celsius}, and the
+three best real materials at their optimal thickness. Right: the A-weighted noise weight.}
+\label{fig:design_engine}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{06_design_vacuum_cleaner.png}
+\caption{Vacuum-cleaner noise (as \cref{fig:design_engine}).}
+\label{fig:design_vac}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{06_design_train.png}
+\caption{Train noise (as \cref{fig:design_engine}).}
+\label{fig:design_train}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{06_design_car_horn.png}
+\caption{Car-horn noise (as \cref{fig:design_engine}).}
+\label{fig:design_horn}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{06_property_gap_engine.png}
+\caption{Property gap for the engine design at 25\,\si{\celsius}: stiffness (left) and loss factor (right) of the
+AI-designed ideal vs the real viscoelastic materials.}
+\label{fig:propgap}
+\end{figure}
+
+\section{Which part of the AI pipeline produced the design?}
+\Cref{tab:sources_design} lists the best worst-case $\Aw$ reached by each proposer before and after refinement. The
+direct network again fails completely ($\Aw\approx0$). Its averaged proposal is a stiff material that reflects
+everything. The tandem networks and the cVAE produce reasonable designs immediately, and refinement improves them
+further.
+
+\begin{table}[ht]
+\centering\small
+\caption{Best worst-case $\Aw$ of the designs from each proposer (v2). ``Refined'' rows include 300 steps of robust
+physics refinement.}
+\label{tab:sources_design}
+\begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Proposer & Engine & Train & Vacuum cleaner & Car horn\\
+\midrule
+Direct inverse & \res{des.vtwo.engine.src.direct} & \res{des.vtwo.train.src.direct} & \res{des.vtwo.vacuumcleaner.src.direct} & \res{des.vtwo.carhorn.src.direct}\\
+Tandem (surrogate) & \res{des.vtwo.engine.src.tandemsurrogate} & \res{des.vtwo.train.src.tandemsurrogate} & \res{des.vtwo.vacuumcleaner.src.tandemsurrogate} & \res{des.vtwo.carhorn.src.tandemsurrogate}\\
+Tandem (physics) & \res{des.vtwo.engine.src.tandem} & \res{des.vtwo.train.src.tandem} & \res{des.vtwo.vacuumcleaner.src.tandem} & \res{des.vtwo.carhorn.src.tandem}\\
+cVAE (best of 64) & \res{des.vtwo.engine.src.cvae} & \res{des.vtwo.train.src.cvae} & \res{des.vtwo.vacuumcleaner.src.cvae} & \res{des.vtwo.carhorn.src.cvae}\\
+Refined (AI starts) & \res{des.vtwo.engine.src.refinedAIstart} & \res{des.vtwo.train.src.refinedAIstart} & \res{des.vtwo.vacuumcleaner.src.refinedAIstart} & \res{des.vtwo.carhorn.src.refinedAIstart}\\
+Refined (random starts) & \res{des.vtwo.engine.src.refinedrandomstart} & \res{des.vtwo.train.src.refinedrandomstart} & \res{des.vtwo.vacuumcleaner.src.refinedrandomstart} & \res{des.vtwo.carhorn.src.refinedrandomstart}\\
+\midrule
+Selected design (source) & \res{des.vtwo.engine.src} & \res{des.vtwo.train.src} & \res{des.vtwo.vacuumcleaner.src} & \res{des.vtwo.carhorn.src}\\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+\input{chapters/10b_sources_discussion}

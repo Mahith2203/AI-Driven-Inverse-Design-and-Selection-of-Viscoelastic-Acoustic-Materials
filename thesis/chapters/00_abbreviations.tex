@@ -1,0 +1,42 @@
+\chapter*{Abbreviations and Notation}
+\addcontentsline{toc}{chapter}{Abbreviations and Notation}
+
+\section*{Abbreviations}
+\begin{tabular}{@{}p{2.6cm}p{11cm}@{}}
+BCE & Binary cross-entropy\\
+cVAE & Conditional variational autoencoder\\
+DMA / DMTA & Dynamic mechanical (thermal) analysis\\
+ESC-50 & Environmental Sound Classification dataset (50 classes)\\
+FNO & Fourier neural operator\\
+GMM & Generalized Maxwell model (Prony series)\\
+KL & Kullback--Leibler divergence\\
+LHS & Latin hypercube sampling\\
+MLP & Multi-layer perceptron\\
+NRC & Noise reduction coefficient\\
+PINN & Physics-informed neural network\\
+RMSE & Root-mean-square error\\
+SiLU & Sigmoid-weighted linear unit\\
+TTS & Time--temperature superposition\\
+WLF & Williams--Landel--Ferry equation
+\end{tabular}
+
+\section*{Notation}
+\begin{tabular}{@{}p{2.6cm}p{11cm}@{}}
+$f,\ \omega$ & frequency [Hz], angular frequency $2\pi f$ [rad/s]\\
+$\Estar = E' + iE''$ & complex Young's modulus [Pa] (convention $e^{+i\omega t}$)\\
+$G^*$ & complex shear modulus [Pa]\\
+$\eta = E''/E'$ & loss factor (= $\tan\delta$)\\
+$E_\infty,\ E_i,\ \tau_i$ & equilibrium modulus, branch modulus, relaxation time of the Maxwell model\\
+$a_T,\ f_r$ & shift factor, reduced frequency $f_r = f\,a_T$\\
+$C_1, C_2, T_\text{ref}$ & WLF constants and reference temperature\\
+$E_a$ & activation energy (Arrhenius shift) [kJ/mol]\\
+$\rho,\ d$ & density [kg/m$^3$], layer thickness [m]\\
+$\sigma$ & air-flow resistivity of a porous material [Pa\,s/m$^2$]\\
+$Z_0,\ Z_c,\ Z_s$ & characteristic impedance of air, of the layer; surface impedance [Pa\,s/m]\\
+$k$ & complex wavenumber in the layer [1/m]\\
+$R,\ \alpha$ & pressure reflection coefficient, absorption coefficient $1-|R|^2$\\
+$\thetav$ & design vector $[\log E_\infty, \log E_{1..5}, \log\tau_{1..5}, \rho, C_1, C_2, d]$\\
+$w(f)$ & normalised A-weighted noise-energy weight, $\sum_f w = 1$\\
+$\Aw$ & noise-weighted absorption $\sum_f w(f)\,\alpha(f)$\\
+$\alpha_t$ & target absorption curve
+\end{tabular}

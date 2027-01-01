@@ -1,0 +1,109 @@
+\chapter{Code Repository and Reproducibility}
+\label{app:repo}
+
+All results in this report are produced by the open-source code repository that accompanies this report
+(\texttt{acoustic-inverse-design}). It contains the Python package \texttt{acoustinv}, the pipeline scripts, the configuration
+files, the raw data and the trained models.
+
+\section{Layout}
+\begin{lstlisting}
+acoustic-inverse-design/
+|-- configs/        default.yaml (full run), quick.yaml (smoke test), library_overrides.yaml
+|-- data/raw/       curated workbook, ESC-50 spectra, measured textile absorption, ISD 113 master curve
+|-- data/processed/ generated library and synthetic datasets
+|-- src/acoustinv/  viscoelastic.py  acoustics.py  physics.py  params.py  dataset.py
+|                   models.py  training.py  design.py  noise.py  library.py  selection.py  plotting.py
+|-- scripts/        01_validate_porous_textile.py ... 14_validation.py
+|-- tests/          test_physics.py (10 tests), test_pipeline.py (6 tests)
+|-- results/        REPORT.md, metrics (JSON), rankings (CSV), study/ (CSV), figures/
+|-- thesis/         this report (LaTeX)
+`-- docs/METHODS.md
+\end{lstlisting}
+
+\section{Software architecture}
+\begin{figure}[ht]
+\centering
+\begin{adjustbox}{max width=\linewidth}
+\begin{tikzpicture}[font=\small,
+  m/.style={draw, rounded corners, align=center, fill=#1!12, minimum height=1.1cm, text width=3.0cm},
+  arr/.style={-{Stealth[length=1.8mm]}}]
+\node[m=gray] (cfg) at (0,0) {\texttt{config.py}\\YAML configuration};
+\node[m=blue] (ve) at (0,-1.8) {\texttt{viscoelastic.py}\\Prony, WLF, fitting};
+\node[m=blue] (ac) at (0,-3.6) {\texttt{acoustics.py}\\$Z_s$, $\alpha$, Miki};
+\node[m=blue] (pa) at (4.0,0) {\texttt{params.py}\\design vector $\thetav$};
+\node[m=blue] (ph) at (4.0,-1.8) {\texttt{physics.py}\\$\mathcal F$, PhysicsForward};
+\node[m=orange] (ds) at (8.0,0) {\texttt{dataset.py}\\LHS + balancing};
+\node[m=orange] (mo) at (8.0,-1.8) {\texttt{models.py}\\networks};
+\node[m=orange] (tr) at (8.0,-3.6) {\texttt{training.py}\\training loops};
+\node[m=green] (de) at (12.0,0) {\texttt{design.py}\\proposals, refinement};
+\node[m=green] (no) at (12.0,-1.8) {\texttt{noise.py}\\weights, targets};
+\node[m=green] (li) at (12.0,-3.6) {\texttt{library.py}\\real materials};
+\node[m=green] (se) at (16.0,-2.7) {\texttt{selection.py}\\ranking, gap};
+\node[m=gray] (sc) at (16.0,-0.6) {\texttt{scripts/01--12}\\pipeline steps};
+\draw[arr] (cfg) -- (pa); \draw[arr] (ve) -- (ph); \draw[arr] (ac) -| (ph); \draw[arr] (pa) -- (ph);
+\draw[arr] (ph) -- (ds); \draw[arr] (ph) -- (mo); \draw[arr] (mo) -- (tr); \draw[arr] (ds) -- (de); \draw[arr] (ph.south east) -- (tr.west);
+\draw[arr] (ac.south) -- ++(0,-0.6) -| (li.south);
+\draw[arr] (li) -- (se); \draw[arr] (no) -- (se); \draw[arr] (de) -- (sc); \draw[arr] (se) -- (sc);
+\end{tikzpicture}
+\end{adjustbox}
+\caption{Module structure of the \texttt{acoustinv} package. Blue: physics; orange: data and learning; green:
+design and selection; grey: configuration, scripts and plotting.}
+\label{fig:software}
+\end{figure}
+
+
+\begin{lstlisting}[language=bash]
+pip install -r requirements.txt
+python -m pytest -q                         # 16 unit tests
+./run_all.sh configs/quick.yaml             # ~1 min smoke run of steps 1-7
+./run_all.sh                                # full run (steps 1-7)
+python scripts/08_finetuning_study.py       # fine-tuning study (Chapters 6-9)
+python scripts/09_plot_study.py             # study figures
+python scripts/10_concept_figures.py        # concept figures (Chapters 2, 4, 5)
+python scripts/12_output_figures.py         # output figures and specification sheets
+python scripts/14_validation.py            # validation metrics and figures
+python scripts/11_export_thesis_numbers.py  # numbers and tables for this report
+cd thesis && latexmk -pdf main.tex          # this report
+\end{lstlisting}
+
+\begin{table}[ht]
+\centering\small
+\caption{Pipeline steps.}
+\begin{tabular}{@{}lp{10.5cm}@{}}
+\toprule
+Step & Purpose\\
+\midrule
+01 & Fit the Miki model to measured textile absorption; create porous library entries (\cref{sec:porousval})\\
+02 & Build the real-material library from the workbook and overrides (\cref{ch:data})\\
+03 & Generate the balanced synthetic dataset (\cref{ch:dataset})\\
+04 & Train forward surrogate, direct inverse, tandem (surrogate), tandem (physics), cVAE\\
+05 & Evaluate inverse models by exact-physics re-simulation\\
+06 & Noise $\to$ target $\to$ inverse design $\to$ library ranking $\to$ property gap (\cref{ch:selection})\\
+07 & Write \texttt{results/REPORT.md}\\
+08--09 & Fine-tuning study and its figures\\
+10 & Concept figures (Chapters 2, 4, 5)\\
+11 & Export all numbers and tables to \texttt{thesis/generated/}\\
+12 & Output figures and specification sheets (\cref{ch:outputs})\\
+13 & Redraw step 01/04/05/06 figures from saved results (no retraining)\\
+14 & Validation metrics and figures (\cref{ch:validation,ch:limitations})\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Using the framework for a new case}
+\begin{itemize}
+\item \textbf{New noise source:} add a row of 1/3-octave band levels to
+  \nolinkurl{data/raw/ESC50_third_octave_relative_spectra.csv} and list it in \texttt{design.noise\_classes}.
+\item \textbf{New temperature range or constraints:} edit the \texttt{operating} and \texttt{constraints} sections.
+\item \textbf{New material:} add Prony (5 branches), WLF or Arrhenius constants, density and source to the
+  \emph{Polymer Library} sheet of the workbook (fit them to DMA data with the function \texttt{fit\_gmm} in \texttt{viscoelastic.py}), then
+  rerun steps 02 and 06.
+\end{itemize}
+
+\chapter{Hyperparameters}
+\label{app:hyper}
+\input{chapters/A_hyperparameters}
+
+\chapter{Selection Results for All Noise Sources}
+\label{app:rankings}
+\input{chapters/A_rankings}

@@ -1,0 +1,192 @@
+\chapter{Outputs of the Framework}
+\label{ch:outputs}
+
+The previous chapters concentrated on how the models are built, trained and tuned. This chapter looks at the
+framework from the user's side: what an engineer gets back after giving it a noise spectrum and a temperature range,
+and how to read each output. All outputs are produced by pipeline steps 06 (design and selection) and 12 (output figures) and are saved under
+\texttt{results/}.
+
+\Cref{fig:flow_outputs} shows the flowchart of this chapter.
+
+\chapterflow{\begin{tikzpicture}[flow]
+\node[fin=2.4cm] (a) {Run framework\\(noise, $T$ band,\\constraints)};
+\node[fout=2.2cm, right=of a] (b) {O1: ideal-material\\spec sheet};
+\node[fout=2.2cm, right=of b] (c) {O3: ranking of\\real materials};
+\node[fdec=2.0cm, right=of c] (d) {top material\\close to ideal\\$\Aw$?};
+\node[fout=2.4cm, right=of d] (e) {Use it: pick $d$ from\\O4 design chart,\\check O5 robustness};
+\node[fstep=2.4cm, below=0.9cm of d] (x) {O6 property gap:\\how far, in which\\property};
+\node[fstep=2.4cm, left=of x] (y) {Develop / source a\\softer (porous or\\composite) material};
+\draw[farr] (a)--(b); \draw[farr] (b)--(c); \draw[farr] (c)--(d); \draw[farr] (d)--node[flab,above]{yes}(e);
+\draw[farr] (d)--node[flab,right]{no}(x); \draw[farr] (x)--(y); \draw[farr] (y) -| node[flab,pos=0.75,left]{re-run}(a);
+\end{tikzpicture}}{Flowchart of \cref{ch:outputs}: how an engineer moves through the outputs to a decision.}{fig:flow_outputs}
+
+\section{What the framework returns}
+\begin{figure}[ht]
+\centering
+\begin{adjustbox}{max width=\linewidth}
+\begin{tikzpicture}[font=\small,
+  b/.style={draw, rounded corners, align=center, fill=#1!12, minimum height=1.15cm, text width=3.3cm},
+  arr/.style={-{Stealth[length=2mm]}, thick}]
+\node[b=gray, text width=2.8cm] (in1) at (0,0.9) {noise spectrum\\(1/3-octave)};
+\node[b=gray, text width=2.8cm] (in2) at (0,-0.9) {temperature band\\and constraints};
+\node[b=orange, minimum height=3.2cm, text width=3.0cm] (fw) at (4.3,0) {\textbf{acoustinv}\\[4pt]trained networks\\+ exact physics\\+ material library};
+\node[b=green] (o1) at (9.4,2.4) {\textbf{O1} ideal-material specification sheet};
+\node[b=green] (o2) at (9.4,0.8) {\textbf{O2} equivalent candidate designs};
+\node[b=green] (o3) at (9.4,-0.8) {\textbf{O3} ranked real materials, best thickness};
+\node[b=green] (o4) at (9.4,-2.4) {\textbf{O4} design charts ($\Aw$ vs thickness)};
+\node[b=green] (o5) at (13.4,2.4) {\textbf{O5} temperature-robustness curves};
+\node[b=green] (o6) at (13.4,0.8) {\textbf{O6} property gap, ideal vs real};
+\node[b=green] (o7) at (13.4,-0.8) {\textbf{O7} absorption plots, target vs designs};
+\node[b=green] (o8) at (13.4,-2.4) {\textbf{O8} report and CSV/JSON files};
+\draw[arr] (in1) -- (fw); \draw[arr] (in2) -- (fw);
+\node[draw, dashed, rounded corners, fit=(o1)(o4)(o5)(o8), inner sep=0.25cm, label={[font=\footnotesize]above:outputs for each noise source}] (box) {};
+\draw[arr] (fw) -- (box.west);
+\end{tikzpicture}
+\end{adjustbox}
+\caption{Inputs and outputs of the framework. O1--O8 are described in this chapter.}
+\label{fig:outputs}
+\end{figure}
+
+\Cref{fig:outputs} lists the eight outputs. \Cref{tab:outputfiles} maps them to files.
+
+\begin{table}[ht]
+\centering\small
+\caption{Output files written for every noise source.}
+\label{tab:outputfiles}
+\begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}lll@{}}
+\toprule
+Output & File(s) & Format\\
+\midrule
+O1 ideal specification & \texttt{design\_summary.json}, \texttt{outputs/ideal\_material\_specifications.csv} & JSON, CSV\\
+O2 candidate designs & generated on demand by the cVAE (\cref{fig:nonunique}) & arrays\\
+O3 ranking & \texttt{ranking\_<noise>.csv} & CSV\\
+O4 design charts & \texttt{outputs/design\_charts\_Aw\_vs\_thickness.csv}, \texttt{12\_thickness\_charts.png} & CSV, PNG\\
+O5 robustness & \texttt{12\_temperature\_robustness.png} & PNG\\
+O6 property gap & \texttt{property\_gap\_<noise>.csv}, \texttt{06\_property\_gap\_<noise>.png} & CSV, PNG\\
+O7 absorption plots & \texttt{06\_design\_<noise>.png} & PNG\\
+O8 report & \texttt{REPORT.md} & Markdown\\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
+
+\section{Example run}
+The listing below is the console output of the design step for engine noise. In under a minute on a laptop CPU it
+reports the dominant noise band, the ideal design, where the best design came from, and the top of the ranking.
+\begin{lstlisting}
+=== engine: peak noise band ~ 1221 Hz
+  AI ideal: d = 5.7 mm, median |E*| = 1.53e+03 Pa, eta ~ 0.22,
+            worst-case A_w = 0.689 (from refined (random start))
+rank  material_id    class          best_thickness_mm  Aw_worst  noise_reduction_db_worst
+1     TEX-POLYESTER  porous_miki    60.0               0.775     6.49
+2     TEX-WOOL       porous_miki    40.0               0.694     5.15
+3     TEX-MIXED      porous_miki    80.0               0.683     4.99
+4     TEX-LINEN      porous_miki    80.0               0.416     2.34
+5     3M-ISD113      viscoelastic   30.0               0.014     0.06
+\end{lstlisting}
+
+\section{O1: specification of the ideal material}
+For each noise source the framework returns a complete, physically valid material specification: a 5-branch Prony
+series, WLF constants, density and thickness (\cref{tab:idealparams}). This is a direct input to finite-element
+software or to a materials developer. \Cref{fig:idealprops} shows the designed properties at five operating
+temperatures and the resulting absorption.
+
+\begin{table}[ht]
+\centering\small
+\caption{Specification sheets of the AI-designed ideal viscoelastic layers ($T_\text{ref}=25$\,\si{\celsius}, Young's
+modulus).}
+\label{tab:idealparams}
+\begin{adjustbox}{max width=\linewidth}\input{generated/tab_ideal_params}\end{adjustbox}
+\end{table}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth]{12_ideal_properties.png}
+\caption{Designed materials for the four noise sources (rows): storage modulus, loss factor and resulting absorption
+at 21--44\,\si{\celsius} (blue to red).}
+\label{fig:idealprops}
+\end{figure}
+
+Three features are common to all four designs. First, the storage modulus is nearly constant at 1.3--1.5\,kPa below
+1\,kHz and rises only slightly at high frequency: the material is a soft, almost elastic gel. Second, the loss factor
+is small at low frequency and rises at high frequency, where the layer is many wavelengths thick and can absorb. Third,
+the resulting absorption is flat at about 0.75--0.8 above a few hundred hertz, which is the impedance-matching limit of
+a soft, homogeneous solid (\cref{fig:impedance}). The train design is the exception: at the lower temperatures its
+absorption falls above 2\,kHz, a compromise accepted because train noise has little energy there. Below that, thickness resonances produce a comb of narrow peaks
+that move little with temperature.
+
+\section{O3: ranking of real materials}
+\Cref{fig:rankingbars} shows the worst-case $\Aw$ of every evaluable library material for all four noise sources
+on a logarithmic scale. Porous panels absorb 30--83\%. The best damping polymer absorbs 1--2\%, and the stiffer polymers
+much less (PC/ABS absorbs less than $10^{-6}$, below the axis). The ordering is the same for every noise source, which
+shows how strongly impedance matching dominates the spectral details.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{12_ranking_bars.png}
+\caption{Worst-case noise-weighted absorption of the library materials (log scale); dotted lines: AI-designed ideal
+layer for each noise source.}
+\label{fig:rankingbars}
+\end{figure}
+
+\section{O4: design charts}
+The ranking reports one thickness per material, but in practice thickness is limited by space and cost. The design
+charts (\cref{fig:thickcharts}) show worst-case $\Aw$ against thickness, and \cref{tab:minthick} reads off the
+thinnest layer that reaches a given performance.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{12_thickness_charts.png}
+\caption{Design charts: worst-case $\Aw$ over 21--44\,\si{\celsius} against thickness for the main library materials.
+Dashed line: AI-designed ideal viscoelastic layer.}
+\label{fig:thickcharts}
+\end{figure}
+
+\begin{table}[ht]
+\centering\small
+\caption{Thinnest layer (from the 2--80\,mm grid) that reaches a worst-case $\Aw$ of 0.5 / 0.7. ``--'': not reached
+within 80\,mm.}
+\label{tab:minthick}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Noise source & Recycled polyester & Recycled wool & Mixed textile\\
+\midrule
+Engine & 20 / 30\,mm & 15\,mm / -- & 60\,mm / --\\
+Train & 30 / 60\,mm & 25\,mm / -- & 80\,mm / --\\
+Vacuum cleaner & 15 / 25\,mm & 15 / 25\,mm & 50 / 80\,mm\\
+Car horn & 15 / 20\,mm & 15 / 20\,mm & 50 / 80\,mm\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The charts give two practical results. First, a 20--30\,mm recycled-polyester panel already matches the ideal
+viscoelastic layer for every source except train noise. The energy of train noise lies lower in frequency, and
+even 70\,mm only approaches the ideal ($\Aw=0.70$ vs 0.71). Second, wool performs like polyester up to about 20\,mm but saturates earlier, so for strong absorption of
+low-frequency noise polyester is preferred.
+
+\section{O5: temperature robustness}
+\Cref{fig:temprobust} evaluates each recommendation across the operating band. The porous panels are essentially
+temperature-independent (only the air properties change). The ideal viscoelastic layer varies by a few hundredths in
+$\Aw$, the result of the robust objective and of its low WLF sensitivity (\cref{ch:selection}). ISD 113 absorbs
+slightly more as it warms and softens, but remains below 3\%.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{12_temperature_robustness.png}
+\caption{Noise-weighted absorption against temperature at the selected thickness (log scale).}
+\label{fig:temprobust}
+\end{figure}
+
+\section{O6: property gap for all noise sources}
+The property gap (\cref{fig:propgap}) is consistent across noise sources: 3M ISD 113 is the closest real polymer, at
+\res{des.vtwo.engine.gap} (engine), \res{des.vtwo.train.gap} (train), \res{des.vtwo.vacuumcleaner.gap} (vacuum
+cleaner) and \res{des.vtwo.carhorn.gap} (car horn) decades in stiffness. \Cref{fig:propgap_vac} shows the comparison
+for the vacuum cleaner. This output defines a concrete target for materials development: a foam or gel whose
+\emph{effective} modulus is reduced by about four orders of magnitude while keeping the polymer's loss.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{06_property_gap_vacuum_cleaner.png}
+\caption{Property gap for the vacuum-cleaner design: stiffness and loss factor of the ideal vs the real viscoelastic
+materials at 25\,\si{\celsius}.}
+\label{fig:propgap_vac}
+\end{figure}

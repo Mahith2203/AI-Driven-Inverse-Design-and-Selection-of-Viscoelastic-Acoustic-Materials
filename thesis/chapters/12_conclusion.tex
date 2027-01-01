@@ -1,0 +1,51 @@
+\chapter{Conclusions and Future Work}
+\label{ch:conclusion}
+
+\section{Conclusions}
+This project developed and tested an AI-driven inverse-design framework that starts from a noise spectrum and an
+operating temperature range and returns ideal viscoelastic material properties and thickness, plus a ranking of real
+materials. The main conclusions are:
+\begin{enumerate}
+\item A differentiable analytical model of a layer in an impedance tube, with Prony viscoelasticity, WLF/Arrhenius
+  temperature shifting and band averaging, is accurate enough to validate against measured porous absorbers
+  ($R^2=0.81$--$0.88$ for four panels). It is about six orders of magnitude faster than the FE pipeline of the
+  preceding work.
+\item Uniformly sampled training data is dominated by perfectly reflecting materials. Importance balancing by peak
+  absorption, a logit-based BCE loss and band averaging were needed to obtain a useful forward surrogate
+  ($R^2=\res{fwd.vtwo.r2}$).
+\item The inverse problem is strongly non-unique: a direct regression network performs worse than predicting the mean
+  curve. Tandem networks (through a surrogate or through the exact physics) and a cVAE with free bits solve this; the
+  tuned surrogate-based tandem reaches a median error of \res{inv.vtwo.tandemsurrogate.med}. Tandem proposals
+  refined through the exact physics reproduce held-out targets with a median error of
+  \res{inv.vtwo.tandemphysicsplusrefine.med}, and \res{inv.vtwo.tandemphysicsplusrefine.frac} of them to better than
+  0.05.
+\item A fine-tuning study of more than 50 models showed that the loss function, free bits, data distribution and
+  physics refinement matter far more than network depth or width. Gains seen on a reduced budget (wider forward
+  networks, physics-trained tandem) did not all survive full-scale training, so tuning must be confirmed at full
+  scale. Five Maxwell branches are sufficient.
+\item For engine, train, vacuum-cleaner and car-horn noise over 21--44\,\si{\celsius}, an ideal homogeneous viscoelastic
+  absorber must be gel-soft ($|\Estar|\approx1.3$--1.5\,kPa). The best commercial damping polymer is 3.7--3.9 decades
+  too stiff and absorbs less than 2\% of the noise energy. Recycled-polyester and wool panels are recommended,
+  absorbing 70--83\% of the A-weighted noise energy (5.3--7.8\,dB less reflected noise).
+\item The framework was validated from unit tests up to published work (\cref{ch:validation}). Its qualitative
+  findings agree with the literature, while its absolute accuracy is lower than that of published surrogates for
+  smoother, lower-dimensional problems. The failures met on the way and the remaining limitations are documented
+  in \cref{ch:limitations}.
+\end{enumerate}
+
+\section{Future work}
+\begin{enumerate}
+\item \textbf{More real data.} Add the PoLyInfo dynamic-viscoelasticity records, full DMA curves for the five
+  commercial foams (available from the authors), the FOAM~01/02 impedance-tube datasets, and calibrated noise
+  measurements from Indian sites (traffic, workshops, cafeterias).
+\item \textbf{Poroelastic and composite materials.} Extend the physics to Biot/JCA models so that soft foams and
+  porous--viscoelastic composites, the most promising route identified here, can be designed and selected.
+\item \textbf{Layered and structured absorbers.} The transfer-matrix formulation extends directly to multilayers and
+  to membrane or Helmholtz resonators; inverse design over layer sequences is a natural next step.
+\item \textbf{Experimental validation.} Measure a soft viscoelastic gel or foam layer and one recommended textile
+  panel in an impedance tube to close the loop between design and test.
+\item \textbf{Uncertainty.} Repeat training with several seeds, add uncertainty estimates to the surrogate and the
+  cVAE, and propagate the uncertainty of the material data (digitisation, assumed densities) into the ranking.
+\item \textbf{Cost and sustainability.} Add cost, availability in India and embodied carbon to the ranking. The
+  library already has columns for them.
+\end{enumerate}

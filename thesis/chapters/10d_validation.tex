@@ -1,0 +1,222 @@
+\chapter{Validation and Comparison with Published Work}
+\label{ch:validation}
+
+The earlier chapters reported each model's accuracy where it was built. This chapter collects the evidence in one place,
+ordered from the most basic check (does the code compute what the equations say?) to the broadest one (how do the
+accuracies compare with current research?). The numbers in this chapter come from \texttt{scripts/14\_validation.py},
+except where another chapter is cited.
+
+\chapterflow{\begin{tikzpicture}[flow]
+\node[fstep=2.2cm] (a) {\textbf{V1} Code\\verification\\(unit tests)};
+\node[fstep=2.2cm, right=of a] (b) {\textbf{V2} Physics vs\\measured $\alpha$\\(with scatter)};
+\node[fstep=2.2cm, right=of b] (c) {\textbf{V3} Material\\data fits\\(Prony, WLF)};
+\node[fml=2.2cm, right=of c] (d) {\textbf{V4} Surrogate\\vs exact\\physics};
+\node[fml=2.2cm, right=of d] (e) {\textbf{V5} Inverse\\designs by\\re-simulation};
+\node[fout=2.2cm, right=of e] (f) {\textbf{V6} Comparison\\with published\\work};
+\draw[farr] (a)--(b); \draw[farr] (b)--(c); \draw[farr] (c)--(d); \draw[farr] (d)--(e); \draw[farr] (e)--(f);
+\node[flab, below=0.25cm of b, text width=6cm, align=center] {real-world data};
+\node[flab, below=0.25cm of e, text width=6cm, align=center] {held-out synthetic targets};
+\end{tikzpicture}}{Flowchart of \cref{ch:validation}: the validation hierarchy. Each level depends on the ones before it.}{fig:flow_validation}
+
+\section{V1: verification of the code}
+The 16 unit tests (\cref{sec:verification}) all pass. The analytical limits checked are:
+a lossless layer absorbs nothing, a very thick lossy layer equals the semi-infinite formula, the Prony model gives the
+correct plateaus and loss peaks, the shift laws vanish at the reference temperature, and the fitting routine recovers a
+known model. In addition, the absorption stored in the test set was recomputed with the exact physics before the
+surrogate was evaluated. The largest difference over all \num{320000} test values was 0.002 (float32 storage), so
+the training data and the physics used at design time are the same model.
+
+\section{V2: physics against measured absorption, judged by measurement scatter}
+\Cref{sec:porousval} reported $R^2=0.81$--0.88 for four textile panels. $R^2$ alone does not say whether the remaining
+error is small \emph{compared with the uncertainty of the measurement}. The data set~\cite{siltumens2025} gives a
+standard deviation (SD) at every frequency, from three specimens measured three times each. \Cref{tab:porousval2}
+and \cref{fig:porous_sd} compare the model error with that scatter.
+
+\begin{table}[ht]
+\centering\small
+\caption{Miki model against the ISO 10534-2 measurements (100\,Hz--5\,kHz). ``Within 1/2 SD'': share of frequencies at
+which $|\alpha_\text{model}-\alpha_\text{mean}|$ is smaller than one or two measurement standard deviations.}
+\label{tab:porousval2}
+\input{generated/tab_porous_validation}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{14_porous_sd_check.png}
+\caption{Measured absorption (mean and $\pm1$ SD band) and the fitted Miki model. The cotton panel (red) is excluded
+from the library.}
+\label{fig:porous_sd}
+\end{figure}
+
+The result is mixed, and it is reported as such:
+\begin{itemize}
+\item The \emph{shape} is right. The correlation between model and measurement is at least
+  \res{val.porous.pearson.min} for the four accepted panels, and the model follows the rise of absorption with
+  frequency and the high-frequency plateau.
+\item The \emph{error is larger than the measurement scatter}. The RMSE (\res{val.porous.rmse.min}--\res{val.porous.rmse.max})
+  is two to three times the mean SD (\res{val.porous.sd.mean}), and only \res{val.porous.in2.min}--\res{val.porous.in2.max}\%
+  of the frequencies lie within two SD. The remaining error is systematic: the model under-predicts absorption
+  below about 500\,Hz for wool and the mixed panel, and it cannot follow the dips near 4--5\,kHz.
+\item For context, Emmerich et al.\ report that impedance-tube results for nominally identical glass-wool panels vary by
+  8--13\% between and within panels~\cite{emmerich2025}. The SD in \cref{tab:porousval2} describes repeats of one panel
+  and is therefore a strict yardstick.
+\end{itemize}
+The physics is therefore validated for what it is used for in this work (ranking materials by noise-weighted
+absorption, where the correct trend matters most), but not as a high-accuracy predictor of individual measured
+spectra. The two-parameter Miki model is the main reason; \cref{ch:limitations} discusses this.
+
+\section{V3: fits to real-material data}
+\Cref{tab:matfits} collects the quality of the material fits from \cref{ch:data}. Shift factors are reproduced well in
+every case. The Prony fits are good where the data are consistent and broad, and poor for the flat loss spectrum of
+NREL-B with only five branches.
+
+\begin{table}[ht]
+\centering\small
+\caption{Quality of the real-material fits (\cref{ch:data}).}
+\label{tab:matfits}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Material & Fit & Result\\
+\midrule
+3M ISD 113 & 5-branch Prony, modulus-weighted & $R^2_{G'}=R^2_{G''}=0.995$, but $\eta$ peak 1.5--1.8 vs 1.1\\
+ & 5-branch Prony, damping-weighted (used) & $R^2_{G'}=0.981$, $R^2_{G''}=0.982$, $\eta$ within $\pm0.09$\\
+NREL-A & WLF to shift factors & $R^2=0.996$\\
+ & 5-branch Prony in operating window & $R^2=0.919$\\
+NREL-B & WLF to constructed shift factors & $R^2=0.993$\\
+ & 5-branch Prony, $E''$ & $R^2=0.14$ (10 branches: 0.86)\\
+PC/ABS & published 6-term Prony (merged to 5) & $R^2=0.998$ (paper)\\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\section{V4: forward surrogate against the exact physics}
+Other studies report surrogate accuracy in different metrics. \Cref{tab:fwdmetrics} gives the final surrogate's test
+accuracy in all of them, so that it can be compared with \cref{tab:literature}.
+
+\begin{table}[ht]
+\centering\small
+\caption{Forward surrogate (v2) on the \num{5000}-material test set, in the metrics used by other studies.}
+\label{tab:fwdmetrics}
+\begin{tabular}{@{}lc@{}}
+\toprule
+Metric & Value\\
+\midrule
+$R^2$ & \res{fwd.vtwo.r2}\\
+Pearson correlation $r$ & \res{val.fwd.pearson}\\
+MSE & \res{val.fwd.mse}\\
+RMSE & 0.033\\
+MAE & 0.013\\
+MAPE, on values with $\alpha>0.1$ (\res{val.fwd.mapefrac}\% of values) & \res{val.fwd.mape}\%\\
+Median peak-frequency error & 0.12 octave\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{V5: inverse designs, by exact re-simulation}
+\Cref{fig:inv_thresholds} reports the share of held-out targets that each inverse model reproduces within three
+error levels, on the \res{val.inv.n} targets of \cref{fig:invcdf}. An RMSE of 0.01 is the same as an MSE of
+$10^{-4}$, the threshold used by Zhang et al.~\cite{zhang2023acta}.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.85\textwidth]{14_inverse_thresholds.png}
+\caption{Share of held-out targets reproduced within a re-simulation RMSE of 0.01, 0.02 and 0.05.}
+\label{fig:inv_thresholds}
+\end{figure}
+
+Within RMSE 0.05 (a visually close match), the tandem network alone reaches \res{val.inv.tandemsurrogate.below05}\%.
+Within the strict 0.01, the networks alone reach only \res{val.inv.tandemphysics.below01}--\res{val.inv.cvae.below01}\%,
+and physics refinement raises this to \res{val.inv.refine.below01}\%. The direct network reaches 0.01 for
+\res{val.inv.direct.below01}\% of targets.
+
+\section{V6: comparison with published work}
+\label{sec:literature}
+\Cref{tab:literature} places the results next to recent studies of machine learning for sound absorption. The comparison
+is \emph{indicative}: every study has a different problem, design space, frequency range and metric. Where a study
+reports no number, the table says so rather than estimating one.
+
+\begin{table}[p]
+\centering\footnotesize
+\caption{Comparison with published machine-learning studies of sound absorption. FE: finite elements; BEM: boundary
+elements; GA: genetic algorithm.}
+\label{tab:literature}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{@{}p{2.6cm}p{3.3cm}p{2.6cm}p{4.8cm}@{}}
+\toprule
+Study & Problem and data & Method & Reported accuracy\\
+\midrule
+Preceding work~\cite{sriraj2026} & viscoelastic layer, impedance tube; 1000 COMSOL samples ($\approx$4\,min each) &
+  MLP, FNO, PINN (forward) & qualitative: FNO ``moderate error'', PINN ``high error''; FNO inference 0.5\,s\\
+Weeratunge et al.~\cite{weeratunge2022} & underwater PU coating with voids; 400 FE geometries ($\approx$\num{150000} points,
+  180\,s per FE run) & DNN surrogate + GA (inverse) & surrogate $r=0.999$, MAPE 1.27\%; inverse error not reported\\
+Emmerich et al.~\cite{emmerich2025} & in-situ absorption of porous panels; \num{50000} BEM samples & 1-D ResNet (forward) &
+  test MSE $8.4\times10^{-5}$ (3000 BEM samples)\\
+Ciaburro et al.~\cite{ciaburro2020} & shredded giant-reed absorbers; 5604 measured values & ANN, 1 hidden layer &
+  Pearson $r=0.986$\\
+Liu et al.~\cite{liu2018tandem} & optical thin films; \num{500000} samples & direct inverse vs tandem &
+  direct network does not converge; tandem matches targets (no common metric)\\
+Zhang et al.~\cite{zhang2023acta} & acoustic metamaterial absorber & forward + inverse networks &
+  99.6\% of inverse designs with MSE $<10^{-4}$ (9.2\% without range extension)\\
+Mahesh et al.~\cite{mahesh2024} & resonant absorber, analytical data & convolutional autoencoder &
+  quasi-perfect absorption in four bands; no error metric\\
+\midrule
+\textbf{This work} & viscoelastic layer, 15 parameters + temperature; \num{50000} analytical samples
+  ($\approx$0.06\,ms each) & tandem, cVAE, physics refinement &
+  surrogate $R^2=\res{fwd.vtwo.r2}$, $r=\res{val.fwd.pearson}$, MSE \res{val.fwd.mse}; inverse:
+  \res{val.inv.refine.below01}\% with MSE $<10^{-4}$, \res{val.inv.refine.below05}\% with RMSE $<0.05$\\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\paragraph{Where this work agrees with published findings.}
+\begin{itemize}
+\item \textbf{Direct inversion fails; tandem networks fix it.} Liu et al.~\cite{liu2018tandem} found that a direct
+  inverse network for thin films ``barely'' reduces its loss because of non-unique designs, and that a tandem network
+  solves this. The same happens here, more strongly: the direct network is worse than predicting the mean curve
+  (\cref{ch:tandem}).
+\item \textbf{MLP surrogates smooth sharp resonances.} The preceding work~\cite{sriraj2026} reported that MLP and FNO
+  surrogates miss or flatten sharp peaks. The same is seen in \cref{fig:fwdexamples}, and it is the main source of
+  the surrogate's error.
+\item \textbf{Searching outside the original data range helps the inverse step.} Zhang et al.\ raised the share of
+  accurate designs from 9.2\% to 99.6\% by letting the design go beyond the training range~\cite{zhang2023acta}. Here,
+  physics refinement plays a similar role: it raises the share below MSE $10^{-4}$ from
+  \res{val.inv.tandemphysics.below01}--\res{val.inv.cvae.below01}\% to \res{val.inv.refine.below01}\%.
+\end{itemize}
+
+\paragraph{Where this work is less accurate, and why.} The surrogate's correlation (\res{val.fwd.pearson}) and
+MSE (\res{val.fwd.mse}) are clearly worse than the best published surrogates ($r=0.999$, MSE $8\times10^{-5}$), and the
+share of strict inverse matches (\res{val.inv.refine.below01}\%) is below the 99.6\% of Zhang et al. Three differences
+explain most of the gap:
+\begin{enumerate}
+\item \textbf{A harder input space.} 15 parameters plus temperature, with moduli spanning six decades, against, for
+  example, 10 geometric variables in Weeratunge et al.\ and 7 inputs in Ciaburro et al. Most of this space is acoustically ``dead'' (\cref{ch:dataset}), and the
+  rest contains narrow thickness resonances.
+\item \textbf{Sharp spectra.} Absorption of a solid layer has resonance peaks only a few frequency points wide.
+  Porous absorbers (Emmerich et al., Ciaburro et al.) have smooth spectra that are much easier to learn.
+\item \textbf{Different metrics.} MAPE depends strongly on how many values are close to zero, where a small absolute
+  error is a large relative one. Here most values are near zero, so MAPE over all values is not meaningful; on the
+  values with $\alpha>0.1$ it is \res{val.fwd.mape}\%, against 1.27\% in Weeratunge et al. The two numbers are
+  therefore not directly comparable.
+\end{enumerate}
+
+\paragraph{Where this work goes further.} None of the studies in \cref{tab:literature} designs for a temperature
+\emph{range}, uses the exact physics inside the training loop, or maps the ideal design to real commercial materials.
+The cost advantage is also large: one exact evaluation here takes about 0.06\,ms, against 180\,s per FE run in
+Weeratunge et al.\ and about 4\,min in the preceding work. This is what makes physics-in-the-loop training and
+refinement affordable.
+
+\section{Summary}
+\begin{itemize}
+\item The code and the physics agree with analytical limits (V1).
+\item The physics reproduces the shape of measured absorption ($r\ge\res{val.porous.pearson.min}$), with a systematic
+  error two to three times the measurement scatter (V2).
+\item Real-material shift factors are fitted with $R^2>0.99$; Prony fits are good except for very broad loss
+  spectra (V3).
+\item The surrogate ($R^2=\res{fwd.vtwo.r2}$) is less accurate than published surrogates for smoother problems, but it is
+  only used inside one tandem variant; the final designs are checked with the exact physics (V4).
+\item With refinement, \res{val.inv.refine.below05}\% of held-out targets are reproduced within RMSE 0.05 and
+  \res{val.inv.refine.below01}\% within MSE $10^{-4}$ (V5). The qualitative findings agree with published work (V6).
+\end{itemize}

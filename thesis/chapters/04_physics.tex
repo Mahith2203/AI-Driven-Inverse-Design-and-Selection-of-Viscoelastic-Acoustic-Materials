@@ -1,0 +1,163 @@
+\chapter{Differentiable Physics Model and Validation}
+\label{ch:physics}
+
+\Cref{fig:flow_physics} shows the flowchart of this chapter.
+
+\chapterflow{\begin{tikzpicture}[flow]
+\node[fin=2.3cm] (a) {Formulate\\$\mathcal F(\thetav,T)\to\alpha$};
+\node[fstep=2.3cm, right=of a] (b) {Implement in\\PyTorch (complex128,\\stable $\cot$, bands)};
+\node[fdec=1.9cm, right=of b] (c) {verification\\tests pass?};
+\node[fstep=2.3cm, right=of c] (d) {Validate vs\\ISO 10534-2\\textile data};
+\node[fdec=1.9cm, right=of d] (e) {$R^2>0.6$?};
+\node[fout=2.3cm, right=of e] (f) {Validated model\\+ porous library\\entries};
+\node[fbad=2.3cm, below=0.9cm of c] (x) {Debug: limits,\\gradients,\\grid exploitation};
+\node[fbad=2.3cm, below=0.9cm of e] (y) {Exclude panel\\(cotton)};
+\node[fstep=2.3cm, below=0.9cm of f] (g) {Impedance-matching\\analysis, cost};
+\draw[farr] (a)--(b); \draw[farr] (b)--(c); \draw[farr] (c)--node[flab,above]{yes}(d); \draw[farr] (d)--(e);
+\draw[farr] (e)--node[flab,above]{yes}(f); \draw[farr] (c)--node[flab,right]{no}(x); \draw[farr] (x) -| (b);
+\draw[farr] (e)--node[flab,right]{no}(y); \draw[farr] (f)--(g);
+\end{tikzpicture}}{Flowchart of \cref{ch:physics}: building, verifying and validating the physics model.}{fig:flow_physics}
+
+\section{Model}
+The forward physics maps a design vector and a temperature to an absorption spectrum,
+\begin{equation}
+  \mathcal{F}:\ (\thetav, T) \longmapsto \alpha(f_1,\dots,f_{64}), \qquad
+  \thetav = [\log E_\infty, \log E_{1..5}, \log\tau_{1..5}, \rho, C_1, C_2, d] \in \R^{15}.
+\end{equation}
+It chains four steps:
+\begin{enumerate}
+\item reduced frequency $f_r = f\,a_T(T)$ using WLF (\cref{eq:wlf}, $T_\text{ref}=25$\,\si{\celsius}) or, for library
+  materials, the Arrhenius law (\cref{eq:arrhenius});
+\item complex modulus $\Estar(f_r)$ from the GMM (\cref{eq:gmm}), with conversion $\Estar=2(1+\nu)G^*$ for shear data;
+\item layer impedance $Z_c=\sqrt{\rho\Estar}$, wavenumber $k=\omega\sqrt{\rho/\Estar}$ and surface impedance
+  $Z_s=-iZ_c\cot(kd)$ (\cref{eq:zs,eq:zc_visco});
+\item absorption $\alpha = 1-|(Z_s-Z_0)/(Z_s+Z_0)|^2$ with temperature-dependent air properties
+  $\rho_0 = p/(287.05\,T)$ and $c_0 = 331.3\sqrt{T/273.15}$.
+\end{enumerate}
+The frequency grid has 64 log-spaced points from 50\,Hz to 10\,kHz, the band covered by a two-tube ISO 10534-2
+measurement.
+
+\begin{figure}[ht]
+\centering
+\begin{adjustbox}{max width=\linewidth}
+\begin{tikzpicture}[font=\small,
+  op/.style={draw, rounded corners, align=center, fill=blue!10, minimum height=1.15cm, text width=2.7cm},
+  inp/.style={draw, rounded corners, align=center, fill=gray!15, minimum height=0.95cm, text width=2.4cm},
+  arr/.style={-{Stealth[length=2mm]}, thick}]
+\node[inp] (T) at (0,0) {temperature $T$};
+\node[inp] (wlf) at (0,-1.5) {$C_1, C_2, T_\text{ref}$ or $E_a$};
+\node[inp] (f) at (0,-3.0) {$f$: 64 points\\$\times3$ sub-bins};
+\node[inp] (gmm) at (0,-4.5) {$E_\infty, E_i, \tau_i$};
+\node[op] (aT) at (4,-0.75) {shift factor\\$\log a_T(T)$};
+\node[op] (fr) at (4,-3.0) {reduced frequency\\$f_r=f\,a_T$};
+\node[op] (E) at (4,-5.2) {Prony modulus\\$\Estar(f_r)$};
+\node[inp] (rd) at (8.2,-1.6) {$\rho$, $d$};
+\node[op] (Z) at (8.2,-5.2) {$Z_c=\sqrt{\rho\Estar}$\\$k=\omega\sqrt{\rho/\Estar}$};
+\node[op] (Zs) at (12.4,-5.2) {$Z_s=-iZ_c\cot(kd)$\\(stable form)};
+\node[inp] (air) at (8.2,-7.4) {air at $T$:\\$Z_0=\rho_0c_0$};
+\node[op] (al) at (12.4,-7.4) {$\alpha=1-\left|\frac{Z_s-Z_0}{Z_s+Z_0}\right|^2$};
+\node[op, fill=green!12] (bm) at (16.4,-7.4) {band mean\\$\to\alpha(f_1..f_{64})$};
+\draw[arr] (T) -- (aT); \draw[arr] (wlf) -- (aT); \draw[arr] (aT) -- (fr); \draw[arr] (f) -- (fr);
+\draw[arr] (fr) -- (E); \draw[arr] (gmm) |- (E); \draw[arr] (E) -- (Z);
+\draw[arr] (rd) -- (Z); \draw[arr] (rd.east) -| (Zs.north);
+\draw[arr] (Z) -- (Zs); \draw[arr] (Zs) -- (al); \draw[arr] (air) -- (al); \draw[arr] (al) -- (bm);
+\node[font=\footnotesize, text=gray!40!black, align=center] at (13.4,-1.0) {all operations: PyTorch complex128\\$\Rightarrow\ \partial\alpha/\partial\thetav$ by autodiff};
+\end{tikzpicture}
+\end{adjustbox}
+\caption{Computational graph of the differentiable physics model $\mathcal{F}(\thetav, T)$. Every node is a
+differentiable tensor operation, so gradients flow from the absorption back to every material parameter.}
+\label{fig:physgraph}
+\end{figure}
+
+\Cref{fig:physgraph} shows the model as a computational graph.
+
+\section{Implementation details}
+\paragraph{Differentiability.} The model is written with PyTorch complex128 tensors, so gradients
+$\partial\alpha/\partial\thetav$ are available by automatic differentiation. One forward and backward pass for a batch
+of 512 materials takes about 33\,ms on a laptop CPU. This makes it possible to train inverse networks
+\emph{through} the physics (\cref{ch:tandem}) and to optimise designs directly (\cref{ch:refine}).
+
+\paragraph{Stable evaluation of $\cot(kd)$.} For a lossy layer $\operatorname{Im}(kd)<0$, and for soft, thick layers
+$|\operatorname{Im}(kd)|$ can exceed several hundred, so $\cos$ and $\sin$ overflow. Using
+\begin{equation}
+  \cot z = i\,\frac{1 + e^{-2iz}}{1 - e^{-2iz}}, \qquad |e^{-2iz}| = e^{2\operatorname{Im}z} \le 1,
+\end{equation}
+the evaluation stays bounded and tends smoothly to $\cot z\to i$ (the semi-infinite limit) for thick layers.
+
+\paragraph{Band averaging.} Very soft materials have low wave speeds ($c=\sqrt{E/\rho}\sim1$\,m/s) and therefore many
+narrow thickness resonances. Early experiments showed that an optimiser exploits this: it found ``designs'' whose
+razor-thin resonances happened to coincide with grid frequencies. Each grid value is therefore the mean of $\alpha$
+over $k=3$ log-spaced sub-frequencies within its log-bin, which mimics the finite bandwidth of a measurement. This
+single change also raised the forward-surrogate $R^2$ from 0.75 to 0.91 (\cref{ch:forward}).
+
+\section{Verification}
+\label{sec:verification}
+The implementation is covered by unit tests (\texttt{tests/test\_physics.py}) that check analytical limits:
+\begin{itemize}
+\item a nearly lossless layer absorbs nothing ($\alpha<10^{-6}$);
+\item a 10\,m lossy layer equals the semi-infinite formula to $10^{-6}$;
+\item the GMM recovers the rubbery and glassy plateaus and the loss peak $E_i/2$ at $\omega\tau_i=1$;
+\item $\log a_T(T_\text{ref})=0$ for both shift laws, and a higher temperature gives a softer material;
+\item the Prony fitting routine recovers a known 3-branch model with $R^2>0.999$;
+\item gradients with respect to thickness are finite.
+\end{itemize}
+
+\section{Validation against measured absorption}
+\label{sec:porousval}
+No open impedance-tube measurement of a homogeneous viscoelastic \emph{solid} layer was available. The acoustic part
+of the model (\cref{eq:zs,eq:alpha}) was therefore validated with the porous Miki model on the measured
+recycled-textile panels~\cite{siltumens2025}. For each panel, $\log_{10}\sigma$ and $d$ were fitted by least squares
+to the mean absorption between 100 and 5000\,Hz (thickness is not reported in the data files, so it is a free
+parameter), with 12 starting points.
+
+\begin{table}[ht]
+\centering
+\caption{Miki-model fits to measured ISO 10534-2 absorption of recycled-textile panels.}
+\label{tab:porous}
+\begin{tabular}{@{}lrrrrl@{}}
+\toprule
+Panel & $\sigma$ [Pa\,s/m$^2$] & $d_\text{fit}$ [mm] & $R^2$ & RMSE & Library\\
+\midrule
+Wool & 85\,875 & 23.0 & 0.879 & 0.073 & included\\
+Polyester & 52\,193 & 47.9 & 0.874 & 0.067 & included\\
+Linen & 403 & 80.6 & 0.844 & 0.049 & included\\
+Mixed & 1\,510 & 39.4 & 0.806 & 0.070 & included\\
+Cotton & 354 & 150.0 (bound) & $-0.406$ & 0.185 & \textbf{excluded}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{01_porous_validation.png}
+\caption{Measured absorption (dots) and Miki-model fits (lines) for the recycled-textile panels.}
+\label{fig:porousval}
+\end{figure}
+
+Four of the five panels are reproduced with $R^2=0.81$--$0.88$ (\cref{tab:porous,fig:porousval}). This confirms the
+layer-on-rigid-backing formulation and gives realistic porous entries for the library. The cotton panel peaks at
+$\alpha=0.93$ near 500\,Hz and then \emph{falls} to 0.43 at 5\,kHz. A rigid-frame porous model cannot produce that
+shape, which points to frame resonance or a non-rigid skeleton, so the panel is excluded rather than ranked with a
+wrong model. The fitted linen panel ($\sigma=403$, $d=81$\,mm) is a valid curve fit but physically implausible,
+illustrating that $\sigma$ and $d$ trade off when thickness is unknown. Both values are flagged.
+
+\section{The physics of impedance matching}
+\Cref{fig:impedance} makes the central physical constraint visible. For a semi-infinite layer (left), absorption above
+0.5 requires $|E'|\lesssim10^{4}$\,Pa for $\rho=1000$\,kg/m$^3$, almost independently of the loss factor. A layer of
+finite thickness on a rigid wall (right) adds thickness resonances, but strong absorption still exists only for soft
+materials. Commercial damping polymers have moduli of MPa to GPa. However large their loss factor, their impedance
+$\sqrt{\rho E}$ is 100--1000 times that of air, and they reflect almost all incident sound. This simple fact, which
+the AI design rediscovers in \cref{ch:selection}, explains most of the results of this report.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{10_impedance_map.png}
+\caption{Left: absorption of a semi-infinite viscoelastic medium vs stiffness and loss factor. Right: absorption of a
+layer on a rigid backing at 1\,kHz vs stiffness and thickness ($\eta=0.5$).}
+\label{fig:impedance}
+\end{figure}
+
+\section{Computational cost}
+The exact physics evaluates one material at 64 frequencies (with $3\times$ band averaging) in about 0.07\,ms
+(batched). This is roughly six orders of magnitude faster than the COMSOL simulation of the preceding work (about
+4\,minutes per material~\cite{sriraj2026}), at the price of the 1-D plane-wave idealisation.

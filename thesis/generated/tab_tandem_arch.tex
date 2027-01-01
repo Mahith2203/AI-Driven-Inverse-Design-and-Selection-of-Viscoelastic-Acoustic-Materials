@@ -1,0 +1,12 @@
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Inverse network (hidden layers) & Median RMSE & Mean RMSE & Share $<0.05$\\
+\midrule
+256 $\times$ 256 & 0.0297 & 0.0404 & 0.69\\
+512 $\times$ 256 $\times$ 256 & 0.0289 & 0.0391 & 0.71\\
+512 $\times$ 512 $\times$ 256 $\times$ 256 & 0.0275 & \textbf{0.0371} & \textbf{0.76}\\
+1024 $\times$ 512 $\times$ 256 & \textbf{0.0260} & 0.0375 & 0.73\\
+256 $\times$ 256 $\times$ 256 $\times$ 256 $\times$ 256 $\times$ 256 & 0.0298 & 0.0383 & 0.71\\
+direct (512 $\times$ 256 $\times$ 256) & 0.0641 & 0.0765 & 0.38\\
+\bottomrule
+\end{tabular}
