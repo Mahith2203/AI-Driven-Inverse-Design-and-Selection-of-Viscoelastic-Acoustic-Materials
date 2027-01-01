@@ -1,0 +1,49 @@
+# Smoke-test configuration (~1–2 min): same pipeline, tiny dataset and few epochs.
+inherit: default.yaml
+
+paths:
+  processed: data/processed_quick
+  models: results_quick/models
+  results: results_quick
+
+dataset:
+  n_train: 3000
+  n_val: 500
+  n_test: 500
+
+forward: {epochs: 8, patience: 4}
+inverse: {epochs: 8, patience: 4}
+cvae: {epochs: 8, patience: 4}
+
+evaluation:
+  n_test_inverse: 40
+  n_cvae_samples: 8
+
+design:
+  noise_classes: [engine]
+  n_cvae_samples: 16
+  refine_top: 2
+  refine_steps: 30
+  n_random_starts: 2
+
+study:
+  n_train: 1500
+  n_val: 300
+  n_eval: 30
+  patience: 3
+  epochs_forward: 3
+  epochs_inverse: 3
+  epochs_physics: 2
+  epochs_cvae: 2
+  forward_depths: [2, 4]
+  forward_widths: [128]
+  data_sizes: [1000, 3000]
+  inverse_hiddens: [[256, 256]]
+  tandem_lambdas: [0.0, 0.1]
+  cvae_latents: [2]
+  cvae_free_bits: [0.0, 0.2]
+  cvae_K: 4
+  refine_steps: [0, 10]
+  branch_counts: [3, 5]
+  branch_starts: 2
+  branch_steps: 10

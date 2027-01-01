@@ -1,0 +1,27 @@
+# Documented assumptions applied when building the real-material library.
+# Every value here is NOT from the material's own source and is flagged in the outputs.
+
+defaults:
+  nu: 0.49            # Poisson's ratio for shear->Young conversion of rubbery damping polymers
+
+materials:
+  NREL-A:
+    density: 1000
+    density_note: "typical for PV polymers; not reported in pyvisco sample"
+  NREL-B:
+    density: 1000
+    density_note: "typical for PV polymers; not reported in pyvisco sample"
+    flag: "5-branch fit is poor for E'' (R² 0.14) — results indicative only"
+  3M-ISD113:
+    nu: 0.49
+    flag: "datasheet values 'representative or typical only'; damping-weighted fit (G' error up to ~50 % at 80–300 Hz)"
+  PCABS-Sun26:
+    density: 1130
+    density_note: "typical PC/ABS (~1.10–1.15 g/cm³); not reported in paper"
+    shift_model: ARRHENIUS
+    Ea_kJmol: 335      # paper Table 3/4 (E'' peak Arrhenius analysis)
+    flag: "glassy at 21–44 °C; Arrhenius shift from paper's Ea; Prony valid only for f_r 1e-2–1e3 Hz at Tref"
+  TTS-PC:
+    exclude: "Only E' at 147–153 °C; no loss modulus."
+  ACR-Wang22:
+    exclude: "Only tan δ peak values; full curves are figures (digitise Fig. 6/8 to include)."

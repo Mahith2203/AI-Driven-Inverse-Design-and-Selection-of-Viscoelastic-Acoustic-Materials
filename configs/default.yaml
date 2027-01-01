@@ -1,0 +1,119 @@
+# Default experiment configuration — full run (~20 min on a 2-core CPU)
+seed: 42
+
+paths:
+  workbook: data/raw/Acoustic_Inverse_Design_Data_Workbook.xlsx
+  noise_spectra: data/raw/ESC50_third_octave_relative_spectra.csv
+  textile_absorption: data/raw/textile_absorption_mean_sd.csv
+  library_overrides: configs/library_overrides.yaml
+  processed: data/processed
+  models: results/models
+  results: results
+
+frequency:            # model grid (log-spaced); impedance-tube style band
+  f_min: 50
+  f_max: 10000
+  n_points: 64
+  oversample: 3       # each grid value = mean over 3 sub-frequencies in its log-bin (band average)
+
+operating:            # problem statement: operating temperature range (Chennai 2024 min/max)
+  T_min: 21
+  T_max: 44
+  n_T: 5
+  T_design: 25
+
+material:
+  n_branches: 5       # Generalized Maxwell branches (preceding work used 5; see docs for the 8-branch finding)
+  Tref: 25.0
+
+sampling:             # physically valid design space (extends the ranges of the preceding work, Sriraj 2026, Table 5.2)
+  log10_E_inf: [2.5, 8.5]       # Pa
+  log10_E_branch: [3.0, 9.0]    # Pa (preceding work: 1e3–1e9)
+  log10_tau: [-6.0, 1.0]        # s  (preceding work: −5.5…−1.5; widened — real materials needed up to ~10 s)
+  density: [900, 2200]          # kg/m³ (preceding work)
+  C1: [5.0, 25.0]               # WLF
+  C2: [50.0, 200.0]             # WLF, K
+  thickness: [0.005, 0.08]      # m (preceding work: 0.03–0.08; extended to thin layers)
+  temperature: [15.0, 50.0]     # °C, covers the operating band with margin
+
+dataset:
+  n_train: 40000
+  n_val: 5000
+  n_test: 5000
+  balance:                       # importance sampling by peak absorption (see dataset.py)
+    oversample: 12
+    peak_alpha_bins: [0.0, 0.1, 0.3, 0.6, 1.0001]
+    shares: [0.25, 0.25, 0.25, 0.25]
+
+forward:                        # tuned in the fine-tuning study (v2): 4x512 SiLU, BCE+MSE
+  hidden: [512, 512, 512, 512]
+  act: silu
+  loss: bce+mse
+  epochs: 200
+  lr: 0.002
+  batch: 512
+  patience: 25
+
+inverse:                        # tuned (v2): deeper inverse net
+  hidden: [512, 512, 256, 256]
+  act: silu
+  epochs: 80
+  lr: 0.001
+  batch: 512
+  patience: 12
+  tandem_param_weight: 0.02     # small θ-supervision keeps tandem solutions inside the training manifold
+
+cvae:                           # tuned (v2): latent 8, free bits 0.5
+  latent: 8
+  hidden: [256, 256]
+  epochs: 80
+  lr: 0.001
+  batch: 512
+  patience: 12
+  beta: 1.0
+  free_bits: 0.5                # nats per latent dim; prevents posterior collapse (all samples identical)
+  forward_weight: 0.5
+
+evaluation:
+  n_test_inverse: 400           # test targets re-simulated with exact physics
+  n_cvae_samples: 32
+
+design:
+  noise_classes: [engine, train, vacuum_cleaner, car_horn]
+  a_weighted: true
+  target_alpha_max: 0.95
+  target_alpha_min: 0.05
+  target_gamma: 0.5
+  n_cvae_samples: 64
+  refine_top: 8
+  n_random_starts: 16           # physics-only multi-start candidates refined alongside the AI proposals
+  refine_steps: 300
+  refine_lr: 0.05
+
+constraints:
+  max_thickness: 0.08           # m
+  max_surface_mass: 150.0       # kg/m²
+  thickness_grid_mm: [2, 3, 5, 8, 10, 15, 20, 25, 30, 40, 50, 60, 70, 80]
+
+study:                          # step 8 fine-tuning / ablation study (reduced budget per run)
+  n_train: 20000
+  n_val: 2500
+  n_eval: 300
+  patience: 8
+  epochs_forward: 60
+  epochs_inverse: 40
+  epochs_physics: 20
+  epochs_cvae: 15
+  forward_depths: [2, 3, 4, 6]
+  forward_widths: [128, 256, 512]
+  forward_ref_hidden: [256, 256, 256, 256]
+  data_sizes: [2500, 5000, 10000, 20000, 40000]
+  inverse_hiddens: [[256, 256], [512, 256, 256], [512, 512, 256, 256], [1024, 512, 256], [256, 256, 256, 256, 256, 256]]
+  tandem_lambdas: [0.0, 0.02, 0.1, 0.5]
+  cvae_latents: [2, 4, 8]
+  cvae_free_bits: [0.0, 0.2, 0.5]
+  cvae_K: 32
+  refine_steps: [0, 25, 50, 100, 200, 400]
+  branch_counts: [3, 5, 8]
+  branch_starts: 16
+  branch_steps: 300
